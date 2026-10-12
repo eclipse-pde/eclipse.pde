@@ -42,6 +42,7 @@ import org.eclipse.core.resources.IWorkspace;
 import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
+import org.eclipse.core.runtime.OperationCanceledException;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.e4.tools.emf.ui.common.BundleSymbolicName;
@@ -90,7 +91,9 @@ public abstract class TargetPlatformContributionCollector extends ClassContribut
 	HashSet<String> cacheLocation = new HashSet<>();
 	private final Pattern patternFile;
 	protected String cacheName;
-	protected boolean stopFiltering;
+	private volatile int cacheGeneration;
+	private Job indexJob;
+	private Job discardedJob;
 
 	static class Entry {
 		String name;
@@ -113,7 +116,7 @@ public abstract class TargetPlatformContributionCollector extends ClassContribut
 
 				final Pattern patternName = PatternConstructor.createPattern(filter.namePattern, false);
 
-				reloadCache(false, filter.getProviderStatusCallback());
+				reloadCache(filter.getProviderStatusCallback(), filter.getProgressMonitor());
 
 				int maxResults = filter.maxResults;
 				if (maxResults == 0) {
@@ -123,15 +126,17 @@ public abstract class TargetPlatformContributionCollector extends ClassContribut
 				int found = 0;
 				boolean more = false;
 
-				stopFiltering = false;
+				final int generation = cacheGeneration;
+				boolean stopped = false;
 				for (final Entry e : cacheEntry) {
-					if (stopFiltering) {
+					if (generation != cacheGeneration) {
+						stopped = true;
 						break;
 					}
 					final IProgressMonitor monitor = filter.getProgressMonitor();
 					if (monitor != null) {
 						if (monitor.isCanceled()) {
-							stopFiltering = true;
+							stopped = true;
 							break;
 						}
 						monitor.subTask(Messages.TargetPlatformContributionCollector_Searching
@@ -197,7 +202,7 @@ public abstract class TargetPlatformContributionCollector extends ClassContribut
 
 				}
 				if (!more) {
-					if (stopFiltering) {
+					if (stopped) {
 						handler.moreResults(ContributionResultHandler.MORE_CANCELED, filter);
 					} else {
 						handler.moreResults(0, filter);
@@ -216,12 +221,7 @@ public abstract class TargetPlatformContributionCollector extends ClassContribut
 
 			@Override
 			public void clearCache() {
-				stopFiltering = true;
-				cacheEntry.clear();
-				cacheBundleId.clear();
-				cachePackage.clear();
-				cacheLocation.clear();
-				outputDirectories.clear();
+				discardCache();
 			}
 		});
 	}
@@ -245,7 +245,7 @@ public abstract class TargetPlatformContributionCollector extends ClassContribut
 	 * @return A copy of the bundle IDs in the cache.
 	 */
 	public Collection<String> getBundleIds() {
-		reloadCache(false, null);
+		reloadCache(null, null);
 		return new ArrayList<>(cacheBundleId);
 	}
 
@@ -254,7 +254,7 @@ public abstract class TargetPlatformContributionCollector extends ClassContribut
 	 * @return A copy of the bundle IDs in the cache.
 	 */
 	public Collection<String> getPackages() {
-		reloadCache(false, null);
+		reloadCache(null, null);
 		return new ArrayList<>(cachePackage);
 	}
 
@@ -263,138 +263,29 @@ public abstract class TargetPlatformContributionCollector extends ClassContribut
 	 * @return A copy of the bundle IDs in the cache.
 	 */
 	public Collection<String> getLocations() {
-		reloadCache(false, null);
+		reloadCache(null, null);
 		return new ArrayList<>(cacheLocation);
 	}
 
 	/**
 	 * Ensures the cache is loaded. By default it is loaded on first access, and
-	 * kept static until forced to reloaded.
-	 *
-	 * @param force
-	 *            true to force reload the cache
+	 * kept static until discarded. Concurrent callers share one indexing job.
 	 */
-	private void reloadCache(boolean force, final IProviderStatusCallback providerStatusCallback) {
-		if (cacheEntry.isEmpty() || force) {
-			if (providerStatusCallback != null) {
-				providerStatusCallback.onStatusChanged(ProviderStatus.INITIALIZING);
+	private void reloadCache(final IProviderStatusCallback providerStatusCallback, final IProgressMonitor waiting) {
+		final Job current;
+		final boolean started;
+		synchronized (this) {
+			if (indexJob != null && !cacheEntry.isEmpty()) {
+				return;
 			}
-			cacheEntry.clear();
-			cacheBundleId.clear();
-			cachePackage.clear();
-			cacheLocation.clear();
-			outputDirectories.clear();
+			started = indexJob == null || indexJob.getState() == Job.NONE;
+			if (started) {
+				indexJob = startIndexJob(providerStatusCallback);
+			}
+			current = indexJob;
+		}
 
-			final Job job = new Job(Messages.TargetPlatformContributionCollector_BuildTargetPlatformIndex) {
-
-				@Override
-				protected IStatus run(IProgressMonitor monitor) {
-					// load workspace projects
-					final IProject[] projects = PDECore.getWorkspace().getRoot().getProjects();
-					final IPluginModelBase[] models = TargetPlatformHelper.getPDEState().getTargetModels();
-					final int total = projects.length + models.length;
-					monitor.beginTask(Messages.TargetPlatformContributionCollector_updatingTargetPlatformCache
-							+ cacheName + ")", total); //$NON-NLS-1$
-
-					for (final IProject pj : projects) {
-						if (monitor.isCanceled()) {
-							break;
-						}
-						final String rootDirectory = pj.getLocation().toOSString();
-						monitor.subTask(rootDirectory);
-						monitor.worked(1);
-						TargetPlatformContributionCollector.this
-						.visit(monitor, FilteredContributionDialog.getBundle(rootDirectory), rootDirectory,
-								new File(rootDirectory));
-					}
-
-					// load target platform bundles
-					for (final IPluginModelBase pluginModelBase : models) {
-						monitor.subTask(pluginModelBase.getPluginBase().getId());
-						monitor.worked(1);
-						if (monitor.isCanceled()) {
-							break;
-						}
-
-						final IPluginBase pluginBase = pluginModelBase.getPluginBase();
-						if (pluginBase == null) {
-							// bundle = getBundle(new File())
-							continue;
-						}
-						URL url;
-						try {
-							final String installLocation = pluginModelBase.getInstallLocation();
-							if (installLocation.endsWith(".jar")) { //$NON-NLS-1$
-								url = new URL("file:///" + installLocation); //$NON-NLS-1$
-								try (final ZipInputStream zis = new ZipInputStream(url.openStream())) {
-									while (true) {
-										final ZipEntry entry = zis.getNextEntry();
-										if (entry == null) {
-											break;
-										}
-										final String name2 = entry.getName();
-										if (shouldIgnore(name2)) {
-											continue;
-										}
-										final Matcher m = patternFile.matcher(name2);
-										if (m.matches()) {
-											final Entry e = new Entry();
-											e.installLocation = installLocation;
-											cacheLocation.add(installLocation);
-											e.name = m.group(2);
-											e.path = m.group(1);
-											if (e.path != null) {
-												e.pakage = e.path.replace("/", "."); //$NON-NLS-1$ //$NON-NLS-2$
-												if (e.pakage.startsWith(".")) { //$NON-NLS-1$
-													e.pakage = e.pakage.substring(1);
-												}
-												if (e.pakage.endsWith(".")) { //$NON-NLS-1$
-													e.pakage = e.pakage.substring(0, e.pakage.length() - 1);
-												}
-											} else {
-												e.pakage = ""; //$NON-NLS-1$
-											}
-											cachePackage.add(e.pakage);
-
-											e.bundleSymName = pluginBase.getId();
-											if (e.path == null) {
-												e.path = ""; //$NON-NLS-1$
-											}
-											cacheEntry.add(e);
-											cacheBundleId.add(pluginBase.getId());
-										}
-									}
-								}
-							} else {
-								// not a jar file
-								final String bundle = getBundle(new File(installLocation));
-								if (bundle != null) {
-									visit(monitor, bundle, installLocation, new File(installLocation));
-								}
-							}
-						} catch (final MalformedURLException e) {
-							// TODO Auto-generated catch block
-							e.printStackTrace();
-						} catch (final IOException e) {
-							// TODO Auto-generated catch block
-							e.printStackTrace();
-						}
-					}
-					monitor.done();
-					if (monitor.isCanceled()) {
-						if (providerStatusCallback != null) {
-							providerStatusCallback.onStatusChanged(ProviderStatus.CANCELLED);
-						}
-						return Status.CANCEL_STATUS;
-					}
-					if (providerStatusCallback != null) {
-						providerStatusCallback.onStatusChanged(ProviderStatus.READY);
-					}
-					return Status.OK_STATUS;
-				}
-			};
-			job.schedule();
-
+		if (started || Display.getCurrent() != null) {
 			// User Job will not display dialog if called from a modal dialog,
 			// so we wrap a plain ol' job in a ProgressMonitorDialog
 			Display.getDefault().syncExec(new Runnable() {
@@ -437,7 +328,7 @@ public abstract class TargetPlatformContributionCollector extends ClassContribut
 
 						@Override
 						protected void cancelPressed() {
-							job.cancel();
+							current.cancel();
 						}
 					};
 					try {
@@ -450,7 +341,7 @@ public abstract class TargetPlatformContributionCollector extends ClassContribut
 								.beginTask(
 										Messages.TargetPlatformContributionCollector_WaitingForTargetPlatformIndexingToComplete,
 										IProgressMonitor.UNKNOWN);
-								while (job.getState() == Job.RUNNING && !runInBackground) {
+								while (current.getState() != Job.NONE && !runInBackground) {
 									Thread.sleep(100);
 								}
 								monitor.done();
@@ -466,7 +357,161 @@ public abstract class TargetPlatformContributionCollector extends ClassContribut
 				}
 
 			});
+		} else {
+			try {
+				current.join(0, waiting);
+			} catch (final InterruptedException e) {
+				Thread.currentThread().interrupt();
+			} catch (final OperationCanceledException e) {
+				// the search was cancelled while waiting
+			}
 		}
+	}
+
+	private synchronized Job startIndexJob(final IProviderStatusCallback providerStatusCallback) {
+		if (providerStatusCallback != null) {
+			providerStatusCallback.onStatusChanged(ProviderStatus.INITIALIZING);
+		}
+		final Job previous = discardedJob;
+		discardedJob = null;
+
+		final Job job = new Job(Messages.TargetPlatformContributionCollector_BuildTargetPlatformIndex) {
+
+			@Override
+			protected IStatus run(IProgressMonitor monitor) {
+				if (previous != null) {
+					// a discarded run may still be writing into the cache
+					try {
+						previous.join();
+					} catch (final InterruptedException e) {
+						return Status.CANCEL_STATUS;
+					}
+					clearEntries();
+				}
+				// load workspace projects
+				final IProject[] projects = PDECore.getWorkspace().getRoot().getProjects();
+				final IPluginModelBase[] models = TargetPlatformHelper.getPDEState().getTargetModels();
+				final int total = projects.length + models.length;
+				monitor.beginTask(Messages.TargetPlatformContributionCollector_updatingTargetPlatformCache
+						+ cacheName + ")", total); //$NON-NLS-1$
+
+				for (final IProject pj : projects) {
+					if (monitor.isCanceled()) {
+						break;
+					}
+					final String rootDirectory = pj.getLocation().toOSString();
+					monitor.subTask(rootDirectory);
+					monitor.worked(1);
+					TargetPlatformContributionCollector.this
+					.visit(monitor, FilteredContributionDialog.getBundle(rootDirectory), rootDirectory,
+							new File(rootDirectory));
+				}
+
+				// load target platform bundles
+				for (final IPluginModelBase pluginModelBase : models) {
+					monitor.subTask(pluginModelBase.getPluginBase().getId());
+					monitor.worked(1);
+					if (monitor.isCanceled()) {
+						break;
+					}
+
+					final IPluginBase pluginBase = pluginModelBase.getPluginBase();
+					if (pluginBase == null) {
+						// bundle = getBundle(new File())
+						continue;
+					}
+					URL url;
+					try {
+						final String installLocation = pluginModelBase.getInstallLocation();
+						if (installLocation.endsWith(".jar")) { //$NON-NLS-1$
+							url = new URL("file:///" + installLocation); //$NON-NLS-1$
+							try (final ZipInputStream zis = new ZipInputStream(url.openStream())) {
+								while (true) {
+									final ZipEntry entry = zis.getNextEntry();
+									if (entry == null) {
+										break;
+									}
+									final String name2 = entry.getName();
+									if (shouldIgnore(name2)) {
+										continue;
+									}
+									final Matcher m = patternFile.matcher(name2);
+									if (m.matches()) {
+										final Entry e = new Entry();
+										e.installLocation = installLocation;
+										cacheLocation.add(installLocation);
+										e.name = m.group(2);
+										e.path = m.group(1);
+										if (e.path != null) {
+											e.pakage = e.path.replace("/", "."); //$NON-NLS-1$ //$NON-NLS-2$
+											if (e.pakage.startsWith(".")) { //$NON-NLS-1$
+												e.pakage = e.pakage.substring(1);
+											}
+											if (e.pakage.endsWith(".")) { //$NON-NLS-1$
+												e.pakage = e.pakage.substring(0, e.pakage.length() - 1);
+											}
+										} else {
+											e.pakage = ""; //$NON-NLS-1$
+										}
+										cachePackage.add(e.pakage);
+
+										e.bundleSymName = pluginBase.getId();
+										if (e.path == null) {
+											e.path = ""; //$NON-NLS-1$
+										}
+										cacheEntry.add(e);
+										cacheBundleId.add(pluginBase.getId());
+									}
+								}
+							}
+						} else {
+							// not a jar file
+							final String bundle = getBundle(new File(installLocation));
+							if (bundle != null) {
+								visit(monitor, bundle, installLocation, new File(installLocation));
+							}
+						}
+					} catch (final MalformedURLException e) {
+						// TODO Auto-generated catch block
+						e.printStackTrace();
+					} catch (final IOException e) {
+						// TODO Auto-generated catch block
+						e.printStackTrace();
+					}
+				}
+				monitor.done();
+				if (monitor.isCanceled()) {
+					if (providerStatusCallback != null) {
+						providerStatusCallback.onStatusChanged(ProviderStatus.CANCELLED);
+					}
+					return Status.CANCEL_STATUS;
+				}
+				if (providerStatusCallback != null) {
+					providerStatusCallback.onStatusChanged(ProviderStatus.READY);
+				}
+				return Status.OK_STATUS;
+			}
+		};
+		job.schedule();
+		return job;
+	}
+
+	private synchronized void discardCache() {
+		cacheGeneration++;
+		if (indexJob != null) {
+			indexJob.cancel();
+			discardedJob = indexJob;
+			indexJob = null;
+		}
+		clearEntries();
+	}
+
+	private void clearEntries() {
+		cacheEntry.clear();
+		cacheBundleId.clear();
+		cachePackage.clear();
+		cacheLocation.clear();
+		outputDirectories.clear();
 	}
 
 	static public String getBundle(File file) {
