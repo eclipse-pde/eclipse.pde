@@ -1746,6 +1746,8 @@ public class ModelEditor implements IGotoObject {
 	}
 
 	static class DragListener extends DragSourceAdapter {
+		private static Viewer source;
+
 		private final TreeViewer viewer;
 
 		public DragListener(TreeViewer viewer) {
@@ -1757,12 +1759,26 @@ public class ModelEditor implements IGotoObject {
 			final IStructuredSelection selection = (IStructuredSelection) viewer.getSelection();
 			event.doit = !selection.isEmpty() && (selection.getFirstElement() instanceof MApplicationElement
 					|| selection.getFirstElement() instanceof MModelFragment);
+			source = event.doit ? viewer : null;
 		}
 
 		@Override
 		public void dragSetData(DragSourceEvent event) {
 			final IStructuredSelection selection = (IStructuredSelection) viewer.getSelection();
 			event.data = selection.toArray();
+		}
+
+		@Override
+		public void dragFinished(DragSourceEvent event) {
+			source = null;
+		}
+
+		/**
+		 * Returns whether the current drag started in another model editor than the
+		 * one showing {@code target}.
+		 */
+		static boolean isForeign(Viewer target) {
+			return source != null && source != target;
 		}
 	}
 
@@ -1817,6 +1833,12 @@ public class ModelEditor implements IGotoObject {
 				}
 
 				if (feature != null && parent != null) {
+					if (data instanceof EObject dragged) {
+						data = DropPosition.element(dragged, parent, feature);
+						if (data == null) {
+							return false;
+						}
+					}
 					final Command cmd = createRemoveAddCommand(data, feature, parent, CommandParameter.NO_INDEX);
 					if (cmd.canExecute()) {
 						domain.getCommandStack().execute(cmd);
@@ -1856,18 +1878,14 @@ public class ModelEditor implements IGotoObject {
 					}
 				}
 
-				if (feature == FragmentPackageImpl.Literals.MODEL_FRAGMENTS__IMPORTS && parent != null) {
-					final MApplicationElement el = (MApplicationElement) EcoreUtil.create(((EObject) data).eClass());
-					el.setElementId(((MApplicationElement) data).getElementId());
-					final Command cmd = AddCommand.create(domain, parent, feature, el);
-					if (cmd.canExecute()) {
-						domain.getCommandStack().execute(cmd);
-					}
-					return true;
-				}
-
 				if (feature != null && parent != null && parent.eGet(feature) instanceof List<?>) {
 					final List<Object> list = (List<Object>) parent.eGet(feature);
+					if (data instanceof EObject dragged) {
+						data = DropPosition.element(dragged, parent, feature);
+						if (data == null) {
+							return false;
+						}
+					}
 					final int current = list.indexOf(data);
 					int index = DropPosition.index(list.indexOf(getCurrentTarget()),
 							getCurrentLocation() == LOCATION_AFTER, current);
@@ -1886,11 +1904,6 @@ public class ModelEditor implements IGotoObject {
 							return true;
 						}
 					} else {
-						// Moving between different sources is always a copy
-						if (parent.eResource() != ((EObject) data).eResource()) {
-							data = EcoreUtil.copy((EObject) data);
-						}
-
 						final Command cmd = createRemoveAddCommand(data, feature, parent, index);
 						if (cmd.canExecute()) {
 							domain.getCommandStack().execute(cmd);
@@ -1964,6 +1977,15 @@ public class ModelEditor implements IGotoObject {
 
 		@Override
 		public boolean validateDrop(Object target, int operation, TransferData transferType) {
+			if (DragListener.isForeign(getViewer())) {
+				// elements of another model can only become fragment imports
+				Object row = target;
+				if (getCurrentLocation() != LOCATION_ON && getCurrentEvent().item instanceof TreeItem item) {
+					row = item.getParentItem() != null ? item.getParentItem().getData() : null;
+				}
+				return row instanceof VirtualEntry<?, ?> entry && entry.getProperty() instanceof IEMFProperty property
+						&& property.getStructuralFeature() == FragmentPackageImpl.Literals.MODEL_FRAGMENTS__IMPORTS;
+			}
 			boolean rv = true;
 			if (getSelectedObject() instanceof MApplicationElement || getSelectedObject() instanceof MModelFragment) {
 				if (getCurrentLocation() == LOCATION_ON) {

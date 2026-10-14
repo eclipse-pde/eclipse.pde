@@ -11,6 +11,13 @@
 
 package org.eclipse.e4.tools.emf.ui.internal.common;
 
+import java.util.List;
+
+import org.eclipse.e4.ui.model.application.MApplicationElement;
+import org.eclipse.e4.ui.model.fragment.impl.FragmentPackageImpl;
+import org.eclipse.emf.ecore.EObject;
+import org.eclipse.emf.ecore.EStructuralFeature;
+import org.eclipse.emf.ecore.util.EcoreUtil;
 import org.eclipse.jface.viewers.ViewerDropAdapter;
 
 /**
@@ -59,5 +66,22 @@ public final class DropPosition {
 		}
 		final int index = after ? target + 1 : target;
 		return current >= 0 && current < index ? index - 1 : index;
+	}
+
+	/**
+	 * Returns the element to add to {@code feature} of {@code parent} when
+	 * {@code dragged} is dropped there: an element id placeholder for the imports
+	 * of a fragment, {@code dragged} itself for an element of the same model, or
+	 * {@code null} for an element of another model, which cannot be moved there.
+	 */
+	public static EObject element(EObject dragged, EObject parent, EStructuralFeature feature) {
+		if (feature == FragmentPackageImpl.Literals.MODEL_FRAGMENTS__IMPORTS
+				&& !((List<?>) parent.eGet(feature)).contains(dragged)
+				&& dragged instanceof MApplicationElement source) {
+			final MApplicationElement placeholder = (MApplicationElement) EcoreUtil.create(dragged.eClass());
+			placeholder.setElementId(source.getElementId());
+			return (EObject) placeholder;
+		}
+		return EcoreUtil.getRootContainer(dragged) == EcoreUtil.getRootContainer(parent) ? dragged : null;
 	}
 }
