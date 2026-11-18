@@ -98,12 +98,6 @@ public class ApplicationEditor extends AbstractComponentEditor<MApplication> {
 
 	@PostConstruct
 	void init() {
-		// actions.add(new Action("Command Wizard ...") {
-		// @Override
-		// public void run() {
-		// doCreateCommandWizard();
-		// }
-		// });
 	}
 
 	@Override
@@ -236,30 +230,6 @@ public class ApplicationEditor extends AbstractComponentEditor<MApplication> {
 				application, Messages.ApplicationEditor_TrimContributions));
 		list.add(new VirtualEntry<>(ModelEditor.VIRTUAL_SNIPPETS, E4Properties.snippets(), application,
 				Messages.ApplicationEditor_Snippets));
-		// if (application.getRootContext() != null) {
-		// list.add(0, application.getRootContext());
-		// }
-
-		// BINDING_TABLE_CONTAINER__ROOT_CONTEXT.observe(element).addValueChangeListener(new
-		// IValueChangeListener() {
-		//
-		// public void handleValueChange(ValueChangeEvent event) {
-		// if (event.diff.getOldValue() != null) {
-		// list.remove(event.diff.getOldValue());
-		// if (getMaster().getValue() == element) {
-		// createRemoveRootContext.setSelection(false);
-		// }
-		// }
-		//
-		// if (event.diff.getNewValue() != null) {
-		// list.add(0, event.diff.getNewValue());
-		// if (getMaster().getValue() == element) {
-		// createRemoveRootContext.setSelection(true);
-		// }
-		// }
-		// }
-		// });
-
 		return list;
 	}
 
