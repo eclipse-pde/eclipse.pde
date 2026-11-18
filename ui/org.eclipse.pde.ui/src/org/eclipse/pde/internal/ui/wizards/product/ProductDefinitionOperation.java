@@ -425,7 +425,7 @@ public class ProductDefinitionOperation extends BaseManifestOperation {
 			return null;
 		}
 		IPath path = IPath.fromOSString(location);
-		if (!path.isAbsolute()) {
+		if (!path.isAbsolute() || path.segmentCount() == 0) {
 			return location;
 		}
 		String projectName = path.segment(0);

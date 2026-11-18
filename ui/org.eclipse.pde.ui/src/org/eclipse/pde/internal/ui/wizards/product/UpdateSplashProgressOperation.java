@@ -22,6 +22,7 @@ import org.eclipse.core.filebuffers.FileBuffers;
 import org.eclipse.core.filebuffers.ITextFileBuffer;
 import org.eclipse.core.filebuffers.ITextFileBufferManager;
 import org.eclipse.core.filebuffers.LocationKind;
+import org.eclipse.core.resources.IContainer;
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
@@ -41,6 +42,7 @@ import org.eclipse.pde.core.plugin.IPluginElement;
 import org.eclipse.pde.core.plugin.IPluginExtension;
 import org.eclipse.pde.core.plugin.IPluginModelBase;
 import org.eclipse.pde.core.plugin.IPluginObject;
+import org.eclipse.pde.core.plugin.PluginRegistry;
 import org.eclipse.pde.internal.core.build.WorkspaceBuildModel;
 import org.eclipse.pde.internal.core.project.PDEProject;
 import org.eclipse.pde.internal.core.text.build.BuildModel;
@@ -196,18 +198,11 @@ public class UpdateSplashProgressOperation implements IWorkspaceRunnable {
 		}
 		// Get the plugin customization ini file name
 		String pluginCustomizationFileName = valueAttribute.getValue();
-
-		// See https://bugs.eclipse.org/bugs/show_bug.cgi?id=435452
-		// Qualified paths should be searched in the workspace, and non-qualified paths
-		// should be assumed to refer to the product's defining plugin project.
-		int index = pluginCustomizationFileName.indexOf(PLUGIN_URL_PREFIX);
-		if (index >= 0) {
-			pluginCustomizationFileName = pluginCustomizationFileName.substring(index + PLUGIN_URL_PREFIX.length());
-		} else if (pluginCustomizationFileName.equals(F_FILE_NAME_PLUGIN_CUSTOM)) {
-			pluginCustomizationFileName = fPluginId + IPath.SEPARATOR + pluginCustomizationFileName;
+		IResource resource = findCustomizationFile(pluginCustomizationFileName);
+		// A file the user chose must not be replaced by the default one
+		if (!isFileExist(resource) && !F_FILE_NAME_PLUGIN_CUSTOM.equals(pluginCustomizationFileName)) {
+			return;
 		}
-		// Find the file in the workspace
-		IResource resource = fProject.getWorkspace().getRoot().findMember(pluginCustomizationFileName);
 		// Ensure the plug-in customization ini file exists
 		boolean isFileNotExist = !isFileExist(resource);
 		if (isFileNotExist && fShowProgress) {
@@ -225,6 +220,22 @@ public class UpdateSplashProgressOperation implements IWorkspaceRunnable {
 		// File exists in the project
 		// Update it
 		updatePluginCustomizationFile((IFile) resource, monitor);
+	}
+
+	// See https://bugs.eclipse.org/bugs/show_bug.cgi?id=435452
+	private IResource findCustomizationFile(String location) {
+		int index = location.indexOf(PLUGIN_URL_PREFIX);
+		if (index >= 0) {
+			// The URL names a plug-in id, which need not match its project name
+			IPath path = IPath.fromPortableString(location.substring(index + PLUGIN_URL_PREFIX.length()));
+			IPluginModelBase model = path.segmentCount() > 1 ? PluginRegistry.findModel(path.segment(0)) : null;
+			IResource manifest = model != null ? model.getUnderlyingResource() : null;
+			return manifest != null ? manifest.getProject().findMember(path.removeFirstSegments(1)) : null;
+		}
+		// Relative paths refer to the defining plug-in
+		IContainer container = IPath.fromPortableString(location).isAbsolute() ? fProject.getWorkspace().getRoot()
+				: fProject;
+		return container.findMember(location);
 	}
 
 	private ITextFileBufferManager getTextFileBufferManager() throws CoreException {
