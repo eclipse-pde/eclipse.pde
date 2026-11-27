@@ -26,6 +26,7 @@ import java.util.Set;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.equinox.frameworkadmin.BundleInfo;
+import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.viewers.IStructuredContentProvider;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.viewers.TableViewer;
@@ -125,7 +126,7 @@ public class ImplicitDependenciesSection extends SectionPart {
 	private void createTableViewer(FormToolkit toolkit, Composite parent) {
 		// TODO Support global delete action, maybe copy/paste as well
 		Table table = toolkit.createTable(parent, SWT.H_SCROLL | SWT.V_SCROLL | SWT.MULTI);
-		table.setLayoutData(new GridData(GridData.FILL_BOTH));
+		GridDataFactory.swtDefaults().align(SWT.FILL, SWT.FILL).grab(true, true).hint(300, 100).applyTo(table);
 		fViewer = new TableViewer(table);
 		fViewer.setContentProvider((IStructuredContentProvider) inputElement -> {
 			NameVersionDescriptor[] bundles = getTarget().getImplicitDependencies();

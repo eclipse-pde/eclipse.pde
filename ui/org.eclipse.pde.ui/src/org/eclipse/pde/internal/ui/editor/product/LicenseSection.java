@@ -69,7 +69,6 @@ public class LicenseSection extends PDESection {
 			public void textValueChanged(FormEntry entry) {
 				getLicenseInfo().setURL(entry.getValue());
 			}
-
 		});
 		fURLEntry.setEditable(isEditable());
 
@@ -82,7 +81,10 @@ public class LicenseSection extends PDESection {
 
 		});
 		fLicenseEntry.setEditable(isEditable());
-		GridDataFactory.fillDefaults().grab(true, true).indent(FormLayoutFactory.CONTROL_HORIZONTAL_INDENT, 0).applyTo(fLicenseEntry.getText());
+		GridDataFactory.fillDefaults().grab(true, true) //
+				.indent(FormLayoutFactory.CONTROL_HORIZONTAL_INDENT, 0) //
+				.hint(SWT.DEFAULT, 150) //
+				.applyTo(fLicenseEntry.getText());
 		GridDataFactory.fillDefaults().align(SWT.BEGINNING, SWT.BEGINNING).grab(false, false).applyTo(fLicenseEntry.getLabel());
 
 		toolkit.paintBordersFor(client);

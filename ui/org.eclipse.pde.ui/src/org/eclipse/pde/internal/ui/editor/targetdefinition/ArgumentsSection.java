@@ -16,6 +16,7 @@ package org.eclipse.pde.internal.ui.editor.targetdefinition;
 import static org.eclipse.swt.events.SelectionListener.widgetSelectedAdapter;
 
 import org.eclipse.debug.ui.StringVariableSelectionDialog;
+import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.window.Window;
 import org.eclipse.pde.core.target.ITargetDefinition;
 import org.eclipse.pde.internal.ui.PDEPluginImages;
@@ -94,11 +95,16 @@ public class ArgumentsSection extends SectionPart {
 		Color selectedColor = toolkit.getColors().getColor(IFormColors.TB_BG);
 		fTabFolder.setSelectionBackground(new Color[] {selectedColor, toolkit.getColors().getBackground()}, new int[] {100}, true);
 
+		int argumentsStyle = SWT.MULTI | SWT.WRAP | SWT.V_SCROLL;
+		GridDataFactory argumentsLayoutData = GridDataFactory.swtDefaults() //
+				.align(SWT.FILL, SWT.FILL).grab(true, true) //
+				.hint(SWT.DEFAULT, 50);
+
 		Composite programComp = toolkit.createComposite(fTabFolder);
 		programComp.setLayout(FormLayoutFactory.createSectionClientGridLayout(false, 1));
 		programComp.setLayoutData(new GridData(GridData.FILL_BOTH));
-		fProgramArguments = new FormEntry(programComp, toolkit, PDEUIMessages.ArgumentsSection_0, SWT.MULTI | SWT.WRAP);
-		fProgramArguments.getText().setLayoutData(new GridData(GridData.FILL_BOTH));
+		fProgramArguments = new FormEntry(programComp, toolkit, PDEUIMessages.ArgumentsSection_0, argumentsStyle);
+		argumentsLayoutData.applyTo(fProgramArguments.getText());
 		fProgramArguments.setFormEntryListener(new SimpleFormEntryAdapter(this) {
 			@Override
 			public void textValueChanged(FormEntry entry) {
@@ -125,8 +131,8 @@ public class ArgumentsSection extends SectionPart {
 		Composite vmComp = toolkit.createComposite(fTabFolder);
 		vmComp.setLayout(FormLayoutFactory.createSectionClientGridLayout(false, 1));
 		vmComp.setLayoutData(new GridData(GridData.FILL_BOTH));
-		fVMArguments = new FormEntry(vmComp, toolkit, PDEUIMessages.ArgumentsSection_1, SWT.MULTI | SWT.WRAP);
-		fVMArguments.getText().setLayoutData(new GridData(GridData.FILL_BOTH));
+		fVMArguments = new FormEntry(vmComp, toolkit, PDEUIMessages.ArgumentsSection_1, argumentsStyle);
+		argumentsLayoutData.applyTo(fVMArguments.getText());
 		fVMArguments.setFormEntryListener(new SimpleFormEntryAdapter(this) {
 			@Override
 			public void textValueChanged(FormEntry entry) {
