@@ -14,6 +14,7 @@ import org.junit.platform.suite.api.Suite;
 	ModelManagerBackgroundInitializationTest.class, //
 	PDEBuilderSchedulingRuleTest.class, //
 	PDEExtensionRegistryListenerTest.class, //
+	ExtensionRegistryConcurrencyTest.class, //
 })
 public class AllPDECoreTests {
 }

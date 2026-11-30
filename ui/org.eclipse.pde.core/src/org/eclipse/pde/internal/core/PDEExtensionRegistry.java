@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2006, 2012 IBM Corporation and others.
+ * Copyright (c) 2006, 2026 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -16,7 +16,6 @@ package org.eclipse.pde.internal.core;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.ListIterator;
 
 import org.eclipse.core.runtime.IContributor;
 import org.eclipse.core.runtime.IExtension;
@@ -42,10 +41,16 @@ public class PDEExtensionRegistry {
 
 	private final Object fMasterKey = new Object();
 	private final Object fUserKey = new Object();
-	private IExtensionRegistry fRegistry = null;
+	private volatile IExtensionRegistry fRegistry = null;
 	private PDERegistryStrategy fStrategy = null;
 
 	private IPluginModelBase[] fModels = null;
+	/**
+	 * Incremented on every target reload, so that a registry is never created
+	 * from models collected before that reload. Only modified while holding
+	 * this object's monitor.
+	 */
+	private volatile int fTargetGeneration = 0;
 	private final ArrayList<IRegistryChangeListener> fListeners = new ArrayList<>();
 
 	private static final String EXTENSION_DIR = ".extensions"; //$NON-NLS-1$
@@ -84,34 +89,83 @@ public class PDEExtensionRegistry {
 	}
 
 	public void stop() {
-		if (fRegistry != null) {
-			fRegistry.stop(fMasterKey);
-		}
-		dispose();
-	}
-
-	protected synchronized IExtensionRegistry getRegistry() {
-		if (fRegistry == null) {
-			fRegistry = createRegistry();
-			for (ListIterator<IRegistryChangeListener> li = fListeners.listIterator(); li.hasNext();) {
-				fRegistry.addRegistryChangeListener(li.next());
+		// collected before taking the monitor (see getRegistry()), and only if
+		// there is a registry, so that shutting down does not initialize the models
+		IPluginModelBase[] models = fRegistry != null ? getModels() : null;
+		synchronized (this) {
+			if (fRegistry != null) {
+				if (models != null) {
+					// Stopping writes the registry's contents to the cache on disk, stamped
+					// from the strategy's models: hand it the current ones, as the strategy
+					// read them itself before, so that the stamp matches the cached contents.
+					fStrategy.setModels(models);
+				}
+				fRegistry.stop(fMasterKey);
 			}
+			dispose();
 		}
-		return fRegistry;
 	}
 
-	private IExtensionRegistry createRegistry() {
-		return RegistryFactory.createRegistry(fStrategy, fMasterKey, fUserKey);
+	protected IExtensionRegistry getRegistry() {
+		while (true) {
+			IExtensionRegistry registry = fRegistry;
+			if (registry != null) {
+				return registry;
+			}
+			int generation = fTargetGeneration;
+			// Collect the models before taking this object's monitor: collecting
+			// them takes the lock of the PluginModelManager, whose model change
+			// listeners ask for this registry while holding that lock. The
+			// strategy, which the registry calls while holding the monitor, gets
+			// these models handed over instead of reading them itself.
+			IPluginModelBase[] models = getModels();
+			synchronized (this) {
+				if (fRegistry == null && generation == fTargetGeneration) {
+					fRegistry = createRegistry(models);
+					// attached only now: addListener() attaches a listener itself only once fRegistry is set
+					for (IRegistryChangeListener listener : fListeners) {
+						fRegistry.addRegistryChangeListener(listener);
+					}
+				}
+				if (fRegistry != null) {
+					return fRegistry;
+				}
+			}
+			// the target was reloaded while the models were collected, so they
+			// may be outdated
+		}
 	}
 
-	public void targetReloaded() {
+	/** Has to be called while holding this object's monitor **/
+	private IExtensionRegistry createRegistry(IPluginModelBase[] models) {
+		fStrategy.setModels(models);
+		IExtensionRegistry registry;
+		try {
+			registry = RegistryFactory.createRegistry(fStrategy, fMasterKey, fUserKey);
+		} finally {
+			// release the models; later model changes reach the registry through the strategy's listeners
+			fStrategy.setModels(new IPluginModelBase[0]);
+		}
+		return registry;
+	}
+
+	/**
+	 * Discards the registry, which is created again from the reloaded target's
+	 * models on next access.
+	 */
+	public synchronized void targetReloaded() {
 		// stop old registry (which will write contents to FS) and delete the cache it creates
 		// might see if we can dispose of a registry without writing to file system.  NOTE: Don't call stop() because we want to still reuse fStrategy
+		// Unlike stop(), this does not hand the current models to the strategy: the
+		// cache written on stopping is deleted right below, so its stamp does not
+		// matter, and reading the models here, while holding this object's monitor,
+		// could deadlock (see getRegistry()).
 		if (fRegistry != null) {
 			fRegistry.stop(fMasterKey);
 		}
 		CoreUtility.deleteContent(new File(PDECore.getDefault().getStateLocation().toFile(), EXTENSION_DIR));
 		fRegistry = null;
+		fTargetGeneration++;
 	}
 
 	// dispose of registry without writing contents.
