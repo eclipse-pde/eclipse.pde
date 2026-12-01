@@ -97,7 +97,6 @@ import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.ui.PlatformUI;
 import org.osgi.framework.Version;
-import org.osgi.resource.Resource;
 
 public class PDELabelProvider extends SharedLabelProvider {
 	private static final String SYSTEM_BUNDLE = "system.bundle"; //$NON-NLS-1$
@@ -348,7 +347,7 @@ public class PDELabelProvider extends SharedLabelProvider {
 	public String getObjectText(BundleDescription bundle) {
 		String id = bundle.getSymbolicName();
 		if (isFullNameModeEnabled() && arePluginModelsAvailable()) {
-			IPluginModelBase model = PluginRegistry.findModel((Resource) bundle);
+			IPluginModelBase model = PluginRegistry.findModel(bundle);
 			if (model != null) {
 				return model.getPluginBase().getTranslatedName();
 			}

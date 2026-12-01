@@ -447,7 +447,7 @@ class RequiredPluginsClasspathContainer {
 
 	private boolean addPlugin(BundleDescription desc, boolean useInclusions, Map<BundleDescription, LinkedHashSet<Rule>> map,
 			List<IClasspathEntry> entries) throws CoreException {
-		IPluginModelBase model = PluginRegistry.findModel((Resource) desc);
+		IPluginModelBase model = PluginRegistry.findModel(desc);
 		if (model == null || !model.isEnabled()) {
 			return false;
 		}

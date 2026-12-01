@@ -25,7 +25,6 @@ import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.OperationCanceledException;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.osgi.service.resolver.VersionRange;
-import org.eclipse.pde.core.plugin.IMatchRules;
 import org.eclipse.pde.core.plugin.IPluginModelBase;
 import org.eclipse.pde.core.plugin.PluginRegistry;
 import org.eclipse.pde.core.plugin.VersionMatchRule;
@@ -73,14 +72,6 @@ public class PluginRegistryTests {
 	@Test
 	public void testMatchCompatibleNone() {
 		IPluginModelBase model = PluginRegistry.findModel("org.eclipse.pde.core", "2.6.0", VersionMatchRule.COMPATIBLE);
-		assertNull(model);
-	}
-
-	@Test
-	public void testMatchPrefix() {
-		@SuppressWarnings("removal") // Test special behavior of old API
-		IPluginModelBase model = PluginRegistry.findModel("org.eclipse", "3.6.0", IMatchRules.PREFIX, null);
-		// prefix rule is not supported by this API, should return null
 		assertNull(model);
 	}
 

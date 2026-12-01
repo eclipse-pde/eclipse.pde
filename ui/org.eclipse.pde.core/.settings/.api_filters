@@ -1,5 +1,43 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <component id="org.eclipse.pde.core" version="2">
+    <resource path="src/org/eclipse/pde/core/plugin/PluginRegistry.java" type="org.eclipse.pde.core.plugin.PluginRegistry">
+        <filter comment="Removal after deprecation period." id="338792546">
+            <message_arguments>
+                <message_argument value="org.eclipse.pde.core.plugin.PluginRegistry"/>
+                <message_argument value="findModel(BundleDescription)"/>
+            </message_arguments>
+        </filter>
+        <filter comment="Removal after deprecation period." id="338792546">
+            <message_arguments>
+                <message_argument value="org.eclipse.pde.core.plugin.PluginRegistry"/>
+                <message_argument value="findModel(String, String, int, PluginRegistry.PluginFilter)"/>
+            </message_arguments>
+        </filter>
+        <filter comment="Removal after deprecation period." id="338792546">
+            <message_arguments>
+                <message_argument value="org.eclipse.pde.core.plugin.PluginRegistry"/>
+                <message_argument value="findModel(String, VersionRange, PluginRegistry.PluginFilter)"/>
+            </message_arguments>
+        </filter>
+        <filter comment="Removal after deprecation period." id="338792546">
+            <message_arguments>
+                <message_argument value="org.eclipse.pde.core.plugin.PluginRegistry"/>
+                <message_argument value="findModels(String, String, int, PluginRegistry.PluginFilter)"/>
+            </message_arguments>
+        </filter>
+        <filter comment="Removal after deprecation period." id="338792546">
+            <message_arguments>
+                <message_argument value="org.eclipse.pde.core.plugin.PluginRegistry"/>
+                <message_argument value="findModels(String, VersionRange, PluginRegistry.PluginFilter)"/>
+            </message_arguments>
+        </filter>
+        <filter comment="Removal after deprecation period." id="338886760">
+            <message_arguments>
+                <message_argument value="org.eclipse.pde.core.plugin.PluginRegistry.PluginFilter"/>
+                <message_argument value="org.eclipse.pde.core_3.21.600"/>
+            </message_arguments>
+        </filter>
+    </resource>
     <resource path="src/org/eclipse/pde/internal/core/project/BundleProjectService.java" type="org.eclipse.pde.internal.core.project.BundleProjectService">
         <filter comment="Platform Team allows use of bundle importers for PDE import from source repository" id="640712815">
             <message_arguments>

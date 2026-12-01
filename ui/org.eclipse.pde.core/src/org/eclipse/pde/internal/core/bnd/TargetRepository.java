@@ -81,7 +81,7 @@ public class TargetRepository extends BaseRepository implements RepositoryPlugin
 		}
 		Optional<File> bundle = description.map(BundleDescription::getLocation).map(location -> new File(location))
 				.filter(File::isFile).or(() -> {
-					IPluginModelBase model = PluginRegistry.findModel((Resource) description.get());
+					IPluginModelBase model = PluginRegistry.findModel(description.get());
 					if (model != null) {
 						IPluginLibrary[] libraries = model.getPluginBase().getLibraries();
 						String installLocation = model.getInstallLocation();

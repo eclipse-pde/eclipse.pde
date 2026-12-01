@@ -22,7 +22,6 @@ import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.runtime.CoreException;
-import org.eclipse.osgi.service.resolver.BundleDescription;
 import org.eclipse.pde.core.build.IBuildModel;
 import org.eclipse.pde.internal.core.PDECore;
 import org.eclipse.pde.internal.core.build.WorkspaceBuildModel;
@@ -48,40 +47,6 @@ import org.osgi.resource.Resource;
 public class PluginRegistry {
 
 	private PluginRegistry() { // static use only
-	}
-
-	/**
-	 * Filter used when searching for plug-in models.
-	 * <p>
-	 * Clients may subclass this class to implement custom filters.
-	 * </p>
-	 *
-	 * @see PluginRegistry#findModels(String, String, VersionMatchRule)
-	 * @see PluginRegistry#findModels(String, VersionRange)
-	 * @since 3.6
-	 * @deprecated Instead use {@link Predicate} and filter the stream returned
-	 *             by
-	 *             {@link PluginRegistry#findModels(String, String, VersionMatchRule)}
-	 *             or {@link PluginRegistry#findModels(String, VersionRange)}
-	 */
-	@Deprecated(forRemoval = true, since = "3.19 (removal in 2026-09 or later)")
-	public static class PluginFilter {
-
-		/**
-		 * Returns whether the given model is accepted by this filter.
-		 *
-		 * @param model plug-in model
-		 * @return whether accepted by this filter
-		 */
-		@Deprecated
-		public boolean accept(IPluginModelBase model) {
-			return true;
-		}
-
-	}
-
-	private static Predicate<IPluginModelBase> asPredicate(PluginFilter filter) {
-		return filter != null ? filter::accept : p -> true;
 	}
 
 	/**
@@ -130,21 +95,6 @@ public class PluginRegistry {
 	 */
 	public static IPluginModelBase findModel(IProject project) {
 		return PDECore.getDefault().getModelManager().findModel(project);
-	}
-
-	/**
-	 * Returns a plug-in model associated with the given bundle description
-	 *
-	 * @param desc
-	 *            the bundle description
-	 *
-	 * @return a plug-in model associated with the given bundle description or
-	 *         <code>null</code> if none exists
-	 * @deprecated Instead use {@link #findModel(Resource)}
-	 */
-	@Deprecated(forRemoval = true, since = "3.18 (removal in 2026-06 or later)")
-	public static IPluginModelBase findModel(BundleDescription desc) {
-		return findModel((Resource) desc);
 	}
 
 	/**
@@ -293,21 +243,6 @@ public class PluginRegistry {
 	}
 
 	/**
-	 * @see #findModel(String, String, VersionMatchRule)
-	 * @see #findModels(String, String, VersionMatchRule)
-	 * @since 3.6
-	 * @deprecated If no filter is passed use
-	 *             {@link #findModel(String, String, VersionMatchRule)}, else
-	 *             filter the {@code Stream} returned by
-	 *             {@link #findModels(String, String, VersionMatchRule)}.
-	 */
-	@Deprecated(forRemoval = true, since = "3.19 (removal in 2026-09 or later)")
-	public static IPluginModelBase findModel(String id, String version, int match, PluginFilter filter) {
-		VersionMatchRule rule = safeToRuleLiteral(match);
-		return findModels(id, version, rule).filter(asPredicate(filter)).findFirst().orElse(null);
-	}
-
-	/**
 	 * Returns all models matching the given id, version and match rule sorted
 	 * by descending version.
 	 * <p>
@@ -339,29 +274,6 @@ public class PluginRegistry {
 	}
 
 	/**
-	 * @see #findModels(String, String, VersionMatchRule)
-	 * @since 3.6
-	 * @deprecated Instead use
-	 *             {@link #findModels(String, String, VersionMatchRule)} and
-	 *             filter the returned {@code Stream} if a filter is passed.
-	 */
-	@Deprecated(forRemoval = true, since = "3.19 (removal in 2026-09 or later)")
-	public static IPluginModelBase[] findModels(String id, String version, int match, PluginFilter filter) {
-		VersionMatchRule rule = safeToRuleLiteral(match);
-		return findModels(id, version, rule).filter(asPredicate(filter)).toArray(IPluginModelBase[]::new);
-	}
-
-	private static VersionMatchRule safeToRuleLiteral(int match) {
-		VersionMatchRule rule;
-		try {
-			rule = VersionUtil.matchRuleFromLiteral(match);
-		} catch (IllegalArgumentException e) {
-			rule = VersionMatchRule.PERFECT; // Same as VersionUtil.compare
-		}
-		return rule;
-	}
-
-	/**
 	 * Returns a model matching the given id, version range, or
 	 * <code>null</code> if none.
 	 * <p>
@@ -388,20 +300,6 @@ public class PluginRegistry {
 	}
 
 	/**
-	 * @see #findModel(String, VersionRange)
-	 * @since 3.6
-	 * @deprecated If no filter is passed use
-	 *             {@link #findModel(String, VersionRange)}, else filter the
-	 *             {@code Stream} returned by
-	 *             {@link #findModels(String, VersionRange)}.
-	 */
-	@Deprecated(forRemoval = true, since = "3.19 (removal in 2026-09 or later)")
-	public static IPluginModelBase findModel(String id, org.eclipse.osgi.service.resolver.VersionRange range,
-			PluginFilter filter) {
-		return findModels(id, range).filter(asPredicate(filter)).findFirst().orElse(null);
-	}
-
-	/**
 	 * Returns all models matching the given id and version range sorted by
 	 * descending version.
 	 * <p>
@@ -425,18 +323,6 @@ public class PluginRegistry {
 	 */
 	public static Stream<IPluginModelBase> findModels(String id, VersionRange range) {
 		return selectModels(id, range != null ? p -> range.includes(VersionUtil.getVersion(p)) : null);
-	}
-
-	/**
-	 * @see #findModels(String, VersionRange)
-	 * @since 3.6
-	 * @deprecated Instead use {@link #findModels(String, VersionRange)} and
-	 *             filter the returned {@code Stream} if a filter is passed.
-	 */
-	@Deprecated(forRemoval = true, since = "3.19 (removal in 2026-09 or later)")
-	public static IPluginModelBase[] findModels(String id, org.eclipse.osgi.service.resolver.VersionRange range,
-			PluginFilter filter) {
-		return findModels(id, range).filter(asPredicate(filter)).toArray(IPluginModelBase[]::new);
 	}
 
 	private static Stream<IPluginModelBase> selectModels(String id, Predicate<IPluginModelBase> versionFilter) {
