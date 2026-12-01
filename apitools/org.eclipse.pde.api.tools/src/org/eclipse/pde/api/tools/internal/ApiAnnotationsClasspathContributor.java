@@ -34,7 +34,6 @@ import org.eclipse.pde.core.plugin.PluginRegistry;
 import org.eclipse.pde.internal.core.ClasspathUtilCore;
 import org.eclipse.pde.internal.core.IStateDeltaListener;
 import org.eclipse.pde.internal.core.PDECore;
-import org.osgi.resource.Resource;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Deactivate;
@@ -50,7 +49,7 @@ public class ApiAnnotationsClasspathContributor implements IClasspathContributor
 
 	@Override
 	public List<IClasspathEntry> getInitialEntries(BundleDescription project) {
-		IPluginModelBase projectModel = PluginRegistry.findModel((Resource) project);
+		IPluginModelBase projectModel = PluginRegistry.findModel(project);
 		if (hasApiNature(projectModel)) {
 			return annotations()
 					.map(bundleId -> entryMap.computeIfAbsent(bundleId,

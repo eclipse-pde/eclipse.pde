@@ -331,7 +331,7 @@ public class DependencyManager {
 		if (userObject instanceof IPluginModelBase model) {
 			return ClasspathUtilCore.hasExtensibleAPI(model);
 		}
-		IPluginModelBase model = PluginRegistry.findModel((Resource) bundleDescription);
+		IPluginModelBase model = PluginRegistry.findModel(bundleDescription);
 		if (model != null) {
 			return ClasspathUtilCore.hasExtensibleAPI(model);
 		}

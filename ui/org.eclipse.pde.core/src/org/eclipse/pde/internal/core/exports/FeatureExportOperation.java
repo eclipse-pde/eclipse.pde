@@ -1192,8 +1192,7 @@ public class FeatureExportOperation extends Job {
 
 	static boolean isWorkspacePlugin(BundleDescription bundle) {
 		ModelEntry entry = PluginRegistry.findEntry(bundle.getSymbolicName());
-		return entry != null
-				&& Arrays.asList(entry.getWorkspaceModels()).contains(PluginRegistry.findModel((Resource) bundle));
+		return entry != null && Arrays.asList(entry.getWorkspaceModels()).contains(PluginRegistry.findModel(bundle));
 	}
 
 	public static void errorFound() {

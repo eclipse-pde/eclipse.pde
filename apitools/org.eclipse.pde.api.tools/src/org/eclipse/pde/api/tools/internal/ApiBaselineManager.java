@@ -67,7 +67,6 @@ import org.eclipse.pde.api.tools.internal.util.Util;
 import org.eclipse.pde.core.plugin.IPluginModelBase;
 import org.eclipse.pde.core.plugin.PluginRegistry;
 import org.eclipse.pde.internal.core.DependencyManager;
-import org.osgi.resource.Resource;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -685,8 +684,8 @@ public final class ApiBaselineManager implements IApiBaselineManager, ISaveParti
 			// populate it with only projects that are API aware
 			List<IPluginModelBase> models = Arrays.asList(PluginRegistry.getWorkspaceModels());
 			Set<BundleDescription> bundles = DependencyManager.getSelfAndDependencies(models);
-			IApiComponent[] components = bundles.stream().map(Resource.class::cast) //
-					.map(PluginRegistry::findModel).filter(Objects::nonNull).map(model -> {
+			IApiComponent[] components = bundles.stream().map(PluginRegistry::findModel).filter(Objects::nonNull)
+					.map(model -> {
 						try {
 							return ApiModelFactory.newApiComponent(baseline, model);
 						} catch (CoreException e) {

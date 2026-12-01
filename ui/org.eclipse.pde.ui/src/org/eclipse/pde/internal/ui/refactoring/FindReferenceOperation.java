@@ -71,7 +71,7 @@ public class FindReferenceOperation implements IWorkspaceRunnable {
 			for (BundleSpecification require : requires) {
 				if (require.getName().equals(oldId)) {
 					CreateHeaderChangeOperation op = new CreateHeaderChangeOperation(
-							PluginRegistry.findModel((Resource) dependent), Constants.REQUIRE_BUNDLE, oldId, fNewId);
+							PluginRegistry.findModel(dependent), Constants.REQUIRE_BUNDLE, oldId, fNewId);
 					op.run(iterationMonitor);
 					TextFileChange change = op.getChange();
 					if (change != null) {
@@ -113,7 +113,7 @@ public class FindReferenceOperation implements IWorkspaceRunnable {
 				for (String friend : friends) {
 					if (friend.equals(id)) {
 						CreateHeaderChangeOperation op = new CreateHeaderChangeOperation(
-								PluginRegistry.findModel((Resource) pkg.getExporter()), Constants.EXPORT_PACKAGE, id,
+								PluginRegistry.findModel(pkg.getExporter()), Constants.EXPORT_PACKAGE, id,
 								fNewId);
 						op.run(iterationMonitor);
 						TextFileChange change = op.getChange();
