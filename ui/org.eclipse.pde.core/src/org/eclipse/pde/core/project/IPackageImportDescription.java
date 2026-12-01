@@ -48,13 +48,6 @@ public interface IPackageImportDescription {
 	 */
 	VersionRange version();
 
-	/** @deprecated Instead use {@link #version()} */
-	@Deprecated(forRemoval = true, since = "3.19 (removal in 2026-09 or later)")
-	default org.eclipse.osgi.service.resolver.VersionRange getVersionRange() {
-		VersionRange version = version();
-		return version != null ? new org.eclipse.osgi.service.resolver.VersionRange(version.toString()) : null;
-	}
-
 	/**
 	 * Returns whether the package import is optional.
 	 *

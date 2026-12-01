@@ -63,14 +63,6 @@ public interface IBundleProjectService {
 	IHostDescription newHost(String name, VersionRange range);
 
 	/**
-	 * @deprecated Instead use {@link #newHost(String, VersionRange)}
-	 */
-	@Deprecated(forRemoval = true, since = "3.19 (removal in 2026-09 or later)")
-	default IHostDescription newHost(String name, org.eclipse.osgi.service.resolver.VersionRange range) {
-		return newHost(name, (VersionRange) range);
-	}
-
-	/**
 	 * Creates and returns a new package import description.
 	 *
 	 * @param name fully qualified name of imported package
@@ -80,16 +72,6 @@ public interface IBundleProjectService {
 	 * @since 3.19
 	 */
 	IPackageImportDescription newPackageImport(String name, VersionRange range, boolean optional);
-
-	/**
-	 * @deprecated Instead use
-	 *             {@link #newPackageImport(String, VersionRange, boolean)}
-	 */
-	@Deprecated(forRemoval = true, since = "3.19 (removal in 2026-09 or later)")
-	default IPackageImportDescription newPackageImport(String name,
-			org.eclipse.osgi.service.resolver.VersionRange range, boolean optional) {
-		return newPackageImport(name, (VersionRange) range, optional);
-	}
 
 	/**
 	 * Constructs a new package export description.
@@ -125,16 +107,6 @@ public interface IBundleProjectService {
 	 * @since 3.19
 	 */
 	IRequiredBundleDescription newRequiredBundle(String name, VersionRange range, boolean optional, boolean export);
-
-	/**
-	 * @deprecated Instead use
-	 *             {@link #newRequiredBundle(String, VersionRange, boolean, boolean)}
-	 */
-	@Deprecated(forRemoval = true, since = "3.19 (removal in 2026-09 or later)")
-	default IRequiredBundleDescription newRequiredBundle(String name,
-			org.eclipse.osgi.service.resolver.VersionRange range, boolean optional, boolean export) {
-		return newRequiredBundle(name, (VersionRange) range, optional, export);
-	}
 
 	/**
 	 * Creates and returns a new bundle classpath entry defining the relationship

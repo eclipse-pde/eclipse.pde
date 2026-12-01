@@ -38,6 +38,50 @@
             </message_arguments>
         </filter>
     </resource>
+    <resource path="src/org/eclipse/pde/core/project/IBundleProjectService.java" type="org.eclipse.pde.core.project.IBundleProjectService">
+        <filter comment="Removal after deprecation period." id="405901410">
+            <message_arguments>
+                <message_argument value="org.eclipse.pde.core.project.IBundleProjectService"/>
+                <message_argument value="newHost(String, VersionRange)"/>
+            </message_arguments>
+        </filter>
+        <filter comment="Removal after deprecation period." id="405901410">
+            <message_arguments>
+                <message_argument value="org.eclipse.pde.core.project.IBundleProjectService"/>
+                <message_argument value="newPackageImport(String, VersionRange, boolean)"/>
+            </message_arguments>
+        </filter>
+        <filter comment="Removal after deprecation period." id="405901410">
+            <message_arguments>
+                <message_argument value="org.eclipse.pde.core.project.IBundleProjectService"/>
+                <message_argument value="newRequiredBundle(String, VersionRange, boolean, boolean)"/>
+            </message_arguments>
+        </filter>
+    </resource>
+    <resource path="src/org/eclipse/pde/core/project/IHostDescription.java" type="org.eclipse.pde.core.project.IHostDescription">
+        <filter comment="Removal after deprecation period." id="405901410">
+            <message_arguments>
+                <message_argument value="org.eclipse.pde.core.project.IHostDescription"/>
+                <message_argument value="getVersionRange()"/>
+            </message_arguments>
+        </filter>
+    </resource>
+    <resource path="src/org/eclipse/pde/core/project/IPackageImportDescription.java" type="org.eclipse.pde.core.project.IPackageImportDescription">
+        <filter comment="Removal after deprecation period." id="405901410">
+            <message_arguments>
+                <message_argument value="org.eclipse.pde.core.project.IPackageImportDescription"/>
+                <message_argument value="getVersionRange()"/>
+            </message_arguments>
+        </filter>
+    </resource>
+    <resource path="src/org/eclipse/pde/core/project/IRequiredBundleDescription.java" type="org.eclipse.pde.core.project.IRequiredBundleDescription">
+        <filter comment="Removal after deprecation period." id="405901410">
+            <message_arguments>
+                <message_argument value="org.eclipse.pde.core.project.IRequiredBundleDescription"/>
+                <message_argument value="getVersionRange()"/>
+            </message_arguments>
+        </filter>
+    </resource>
     <resource path="src/org/eclipse/pde/internal/core/project/BundleProjectService.java" type="org.eclipse.pde.internal.core.project.BundleProjectService">
         <filter comment="Platform Team allows use of bundle importers for PDE import from source repository" id="640712815">
             <message_arguments>
