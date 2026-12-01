@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <component id="org.eclipse.pde.core" version="2">
+    <resource path="src/org/eclipse/pde/core/IModelProviderEvent.java" type="org.eclipse.pde.core.IModelProviderEvent">
+        <filter comment="Removal after deprecation period." id="405864542">
+            <message_arguments>
+                <message_argument value="org.eclipse.pde.core.IModelProviderEvent"/>
+                <message_argument value="ENVIRONMENT_CHANGED"/>
+            </message_arguments>
+        </filter>
+        <filter comment="Removal after deprecation period." id="405864542">
+            <message_arguments>
+                <message_argument value="org.eclipse.pde.core.IModelProviderEvent"/>
+                <message_argument value="TARGET_CHANGED"/>
+            </message_arguments>
+        </filter>
+    </resource>
     <resource path="src/org/eclipse/pde/core/plugin/PluginRegistry.java" type="org.eclipse.pde.core.plugin.PluginRegistry">
         <filter comment="Removal after deprecation period." id="338792546">
             <message_arguments>
@@ -79,6 +93,14 @@
             <message_arguments>
                 <message_argument value="org.eclipse.pde.core.project.IRequiredBundleDescription"/>
                 <message_argument value="getVersionRange()"/>
+            </message_arguments>
+        </filter>
+    </resource>
+    <resource path="src/org/eclipse/pde/core/target/TargetBundle.java" type="org.eclipse.pde.core.target.TargetBundle">
+        <filter comment="Removal after deprecation period." id="338755678">
+            <message_arguments>
+                <message_argument value="org.eclipse.pde.core.target.TargetBundle"/>
+                <message_argument value="STATUS_INVALID_MANIFEST"/>
             </message_arguments>
         </filter>
     </resource>
