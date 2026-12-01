@@ -66,15 +66,6 @@ public class TargetBundle {
 	 */
 	public static final int STATUS_VERSION_DOES_NOT_EXIST = 101;
 
-	/**
-	 * Status code indicating that a bundle's manifest could not be read, or did
-	 * not exist.
-	 *
-	 * @deprecated not used anymore
-	 */
-	@Deprecated(forRemoval = true)
-	public static final int STATUS_INVALID_MANIFEST = 102;
-
 	protected BundleInfo fInfo;
 	protected boolean fIsFragment = false;
 	protected BundleInfo fSourceTarget;

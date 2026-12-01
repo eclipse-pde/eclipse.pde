@@ -36,26 +36,6 @@ public interface IModelProviderEvent {
 	int MODELS_CHANGED = 0x4;
 
 	/**
-	 * Event is sent when the target platform changes
-	 *
-	 * @since 3.2
-	 * @deprecated Since the 4.4 Luna release, target platform changes are not
-	 *             tracked as model events
-	 */
-	@Deprecated(forRemoval = true)
-	int TARGET_CHANGED = 0x8;
-
-	/**
-	 * Event is sent when the target environment changes
-	 *
-	 * @since 3.5
-	 * @deprecated Since the 4.4 Luna release, target platform changes are not
-	 *             tracked as model events
-	 */
-	@Deprecated(forRemoval = true)
-	int ENVIRONMENT_CHANGED = 0x10;
-
-	/**
 	 * Returns the models that are added
 	 *
 	 * @return the models that have been added or an empty array
