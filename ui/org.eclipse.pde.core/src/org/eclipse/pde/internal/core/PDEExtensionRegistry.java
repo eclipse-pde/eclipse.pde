@@ -121,10 +121,14 @@ public class PDEExtensionRegistry {
 			IPluginModelBase[] models = getModels();
 			synchronized (this) {
 				if (fRegistry == null && generation == fTargetGeneration) {
-					fRegistry = createRegistry(models);
-					// attached only now: addListener() attaches a listener itself only once fRegistry is set
-					for (IRegistryChangeListener listener : fListeners) {
-						fRegistry.addRegistryChangeListener(listener);
+					IExtensionRegistry newRegistry = createRegistry(models);
+					// Publish and attach in one block under the listener lock, so that every
+					// concurrent add or remove either precedes the attachment or sees the new registry.
+					synchronized (fListeners) {
+						fRegistry = newRegistry;
+						for (IRegistryChangeListener listener : fListeners) {
+							newRegistry.addRegistryChangeListener(listener);
+						}
 					}
 				}
 				if (fRegistry != null) {
@@ -341,22 +345,29 @@ public class PDEExtensionRegistry {
 
 	// The registry may not exist yet or may have been discarded by a target
 	// reload. A registry created later attaches all registered listeners.
+	// The listener lock is not the object's monitor, so that callers holding
+	// other locks cannot deadlock with a thread creating the registry. Never take
+	// this object's monitor while holding it: getRegistry() takes it inside the monitor.
 
 	public void addListener(IRegistryChangeListener listener) {
-		if (!fListeners.contains(listener)) {
-			fListeners.add(listener);
-		}
-		IExtensionRegistry registry = fRegistry;
-		if (registry != null) {
-			registry.addRegistryChangeListener(listener);
+		synchronized (fListeners) {
+			if (!fListeners.contains(listener)) {
+				fListeners.add(listener);
+			}
+			IExtensionRegistry registry = fRegistry;
+			if (registry != null) {
+				registry.addRegistryChangeListener(listener);
+			}
 		}
 	}
 
 	public void removeListener(IRegistryChangeListener listener) {
-		fListeners.remove(listener);
-		IExtensionRegistry registry = fRegistry;
-		if (registry != null) {
-			registry.removeRegistryChangeListener(listener);
+		synchronized (fListeners) {
+			fListeners.remove(listener);
+			IExtensionRegistry registry = fRegistry;
+			if (registry != null) {
+				registry.removeRegistryChangeListener(listener);
+			}
 		}
 	}
 

@@ -11,11 +11,16 @@
 package org.eclipse.pde.core.tests.internal;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.runtime.CoreException;
@@ -83,6 +88,39 @@ public class PDEExtensionRegistryListenerTest {
 	}
 
 	@Test
+	public void testListenerRemovedWhileRegistryAttachesListenersReceivesNoEvents() throws Exception {
+		String namespace = "registry.listener.removedDuringAttachment";
+		RecordingListener removed = addListener(namespace);
+		RecordingListener remaining = addListener(namespace);
+
+		createRegistryPausedAfterAttaching(removed, () -> registry.removeListener(removed));
+		// attached after the removed listener would be, so it is notified later
+		RecordingListener sentinel = addListener(namespace);
+
+		contributeExtension(namespace);
+
+		assertTrue("sentinel received no registry change event", sentinel.awaitDeltas(EVENT_TIMEOUT_SECONDS));
+		assertFalse("removed listener received a registry change event", removed.hasDeltas());
+		assertTrue("remaining listener received no registry change event", remaining.hasDeltas());
+	}
+
+	@Test
+	public void testListenerAddedWhileRegistryAttachesListenersLeavesNoListenerDetached() throws Exception {
+		String namespace = "registry.listener.addedDuringAttachment";
+		RecordingListener first = addListener(namespace);
+		RecordingListener second = addListener(namespace);
+		RecordingListener added = new RecordingListener(namespace);
+		addedListeners.add(added);
+
+		createRegistryPausedAfterAttaching(first, () -> registry.addListener(added));
+
+		contributeExtension(namespace);
+
+		assertTrue("second listener received no registry change event", second.awaitDeltas(EVENT_TIMEOUT_SECONDS));
+		assertTrue("added listener received no registry change event", added.awaitDeltas(EVENT_TIMEOUT_SECONDS));
+	}
+
+	@Test
 	public void testAddListenerDoesNotCreateRegistry() {
 		PDEExtensionRegistry uncreatedRegistry = new PDEExtensionRegistry(new IPluginModelBase[0]) {
 			@Override
@@ -112,6 +150,72 @@ public class PDEExtensionRegistryListenerTest {
 	}
 
 	/**
+	 * Discards the registry, creates it again in another thread and runs the
+	 * given listener change while that thread pauses in attaching the remembered
+	 * listeners, right after it took the given one. The creation resumes once the
+	 * change has returned or waits for the creation.
+	 */
+	private void createRegistryPausedAfterAttaching(IRegistryChangeListener pauseAfter, Runnable listenerChange)
+			throws Exception {
+		Field field = PDEExtensionRegistry.class.getDeclaredField("fListeners");
+		field.setAccessible(true);
+		@SuppressWarnings("unchecked")
+		ArrayList<IRegistryChangeListener> originalListeners = (ArrayList<IRegistryChangeListener>) field.get(registry);
+		PausingListenerList pausingListeners = new PausingListenerList(originalListeners, pauseAfter);
+		// swapped and discarded under the monitor that creation holds, so that no
+		// registry created by any thread before this attaches from the pausing list
+		synchronized (registry) {
+			field.set(registry, pausingListeners);
+			registry.targetReloaded();
+		}
+		AtomicReference<Throwable> creationFailure = new AtomicReference<>();
+		AtomicReference<Throwable> changeFailure = new AtomicReference<>();
+		Thread creator = newThread("registry creator", this::createRegistry, creationFailure);
+		Thread changer = newThread("listener changer", listenerChange, changeFailure);
+		try {
+			creator.start();
+			assertTrue("registry creation did not attach the listeners",
+					pausingListeners.paused.await(EVENT_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+			changer.start();
+			awaitBlockedOrTerminated(changer);
+		} finally {
+			pausingListeners.resume.countDown();
+			creator.join(TimeUnit.SECONDS.toMillis(EVENT_TIMEOUT_SECONDS));
+			changer.join(TimeUnit.SECONDS.toMillis(EVENT_TIMEOUT_SECONDS));
+			// the fixed registry locks the list itself, so swap it back under that lock
+			synchronized (pausingListeners) {
+				originalListeners.clear();
+				originalListeners.addAll(pausingListeners);
+				field.set(registry, originalListeners);
+			}
+		}
+		assertFalse("registry creation did not finish", creator.isAlive());
+		assertFalse("listener change did not finish", changer.isAlive());
+		assertNull("registry creation failed", creationFailure.get());
+		assertNull("listener change failed", changeFailure.get());
+	}
+
+	private static Thread newThread(String name, Runnable action, AtomicReference<Throwable> failure) {
+		Thread thread = new Thread(() -> {
+			try {
+				action.run();
+			} catch (Throwable e) {
+				failure.set(e);
+			}
+		}, name);
+		thread.setDaemon(true);
+		return thread;
+	}
+
+	private static void awaitBlockedOrTerminated(Thread thread) throws InterruptedException {
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(EVENT_TIMEOUT_SECONDS);
+		while (thread.getState() != Thread.State.BLOCKED && thread.getState() != Thread.State.TERMINATED) {
+			assertTrue("listener change neither returned nor waits for a lock", System.nanoTime() < deadline);
+			Thread.sleep(1);
+		}
+	}
+
+	/**
 	 * Creates a plug-in project declaring an extension point and an extension to
 	 * it, which the PDE extension registry adds as a contribution in the
 	 * namespace of the given symbolic name.
@@ -129,6 +233,48 @@ public class PDEExtensionRegistryListenerTest {
 				   </extension>
 				</plugin>
 				""".formatted(symbolicName));
+	}
+
+	/**
+	 * Lets the registry's attachment of its remembered listeners pause right
+	 * after the iteration took the given listener, as no listener code runs there.
+	 */
+	@SuppressWarnings("serial")
+	private static final class PausingListenerList extends ArrayList<IRegistryChangeListener> {
+
+		private final IRegistryChangeListener pauseAfter;
+		final CountDownLatch paused = new CountDownLatch(1);
+		final CountDownLatch resume = new CountDownLatch(1);
+
+		PausingListenerList(List<IRegistryChangeListener> listeners, IRegistryChangeListener pauseAfter) {
+			super(listeners);
+			this.pauseAfter = pauseAfter;
+		}
+
+		@Override
+		public Iterator<IRegistryChangeListener> iterator() {
+			Iterator<IRegistryChangeListener> iterator = super.iterator();
+			return new Iterator<>() {
+				@Override
+				public boolean hasNext() {
+					return iterator.hasNext();
+				}
+
+				@Override
+				public IRegistryChangeListener next() {
+					IRegistryChangeListener next = iterator.next();
+					if (next == pauseAfter && paused.getCount() > 0) {
+						paused.countDown();
+						try {
+							resume.await(EVENT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+						} catch (InterruptedException e) {
+							Thread.currentThread().interrupt();
+						}
+					}
+					return next;
+				}
+			};
+		}
 	}
 
 	private static final class RecordingListener implements IRegistryChangeListener {
