@@ -15,6 +15,7 @@ import org.junit.platform.suite.api.Suite;
 	PDEBuilderSchedulingRuleTest.class, //
 	PDEExtensionRegistryListenerTest.class, //
 	ExtensionRegistryConcurrencyTest.class, //
+	XMLDefaultHandlerTest.class, //
 })
 public class AllPDECoreTests {
 }
