@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2006, 2015 IBM Corporation and others.
+ * Copyright (c) 2006, 2026 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -25,6 +25,7 @@ import org.eclipse.pde.internal.ui.launcher.BlockAdapter;
 import org.eclipse.pde.internal.ui.launcher.FeatureBlock;
 import org.eclipse.pde.internal.ui.launcher.OSGiBundleBlock;
 import org.eclipse.pde.internal.ui.launcher.OSGiFrameworkBlock;
+import org.eclipse.pde.internal.ui.launcher.PluginModelsWait;
 import org.eclipse.pde.launching.IPDELauncherConstants;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Image;
@@ -73,6 +74,7 @@ public class BundlesTab extends AbstractLauncherTab {
 
 	@Override
 	public void createControl(Composite parent) {
+		PluginModelsWait.await();
 		Composite composite = new Composite(parent, SWT.NONE);
 		composite.setLayout(new GridLayout(2, false));
 
