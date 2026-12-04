@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2011, 2014 IBM Corporation and others.
+ * Copyright (c) 2011, 2026 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -20,7 +20,6 @@ import java.util.Map;
 
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.core.runtime.Plugin;
-import org.eclipse.core.runtime.Status;
 import org.eclipse.osgi.service.datalocation.Location;
 import org.eclipse.osgi.service.runnable.StartupMonitor;
 import org.eclipse.ui.trace.internal.utils.DebugOptionsHandler;
@@ -86,18 +85,6 @@ public class TracingUIActivator extends Plugin {
 
 		TracingUIActivator.plugin = null;
 		super.stop(context);
-	}
-
-	/**
-	 * Log the specified {@link Exception} to the workspace logging file.
-	 *
-	 * @param ex
-	 *            The {@link Exception} to log
-	 */
-	public final void logException(final Exception ex) {
-		if (ex != null) {
-			this.getLog().log(Status.error(ex.getMessage(), ex));
-		}
 	}
 
 	/**
