@@ -200,6 +200,8 @@ public class TargetLocationsGroup {
 		Tree atree = toolkit.createTree(comp, SWT.V_SCROLL | SWT.H_SCROLL | SWT.MULTI);
 		atree.setLayout(new GridLayout());
 		GridData gd = new GridData(GridData.FILL_BOTH);
+		gd.heightHint = 100;
+		gd.widthHint = 200;
 		atree.setLayoutData(gd);
 		initializeTree(atree);
 
