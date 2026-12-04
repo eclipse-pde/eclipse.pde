@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2011, 2014 IBM Corporation and others.
+ * Copyright (c) 2011, 2026 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -18,13 +18,13 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 
+import org.eclipse.core.runtime.ILog;
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.core.runtime.preferences.AbstractPreferenceInitializer;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
 import org.eclipse.core.runtime.preferences.IPreferencesService;
 import org.eclipse.core.runtime.preferences.IScopeContext;
 import org.eclipse.core.runtime.preferences.InstanceScope;
-import org.eclipse.ui.trace.internal.TracingUIActivator;
 import org.osgi.service.prefs.BackingStoreException;
 
 /**
@@ -103,7 +103,7 @@ public class PreferenceHandler extends AbstractPreferenceInitializer {
 		try {
 			preferences.flush();
 		} catch (BackingStoreException backingStoreEx) {
-			TracingUIActivator.getDefault().logException(backingStoreEx);
+			ILog.get().error("Failed to save the tracing preferences", backingStoreEx); //$NON-NLS-1$
 		}
 	}
 
