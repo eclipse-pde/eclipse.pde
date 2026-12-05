@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2011, 2017 IBM Corporation and others.
+ * Copyright (c) 2011, 2026 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.StringTokenizer;
 
-import org.eclipse.ui.trace.internal.TracingUIActivator;
+import org.eclipse.core.runtime.ILog;
 import org.eclipse.ui.trace.internal.datamodel.TracingComponentDebugOption;
 import org.osgi.framework.Bundle;
 
@@ -122,7 +122,7 @@ public class TracingUtils {
 					optionsProperties.load(optionsFileInStream);
 				} catch (IOException ioEx) {
 					// couldn't read the .options file - can't do anything other than to log the exception
-					TracingUIActivator.getDefault().logException(ioEx);
+					ILog.get().error(ioEx.getMessage(), ioEx);
 				}
 			}
 		}
