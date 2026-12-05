@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.Objects;
 
 import org.eclipse.core.runtime.Platform;
+import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.pde.core.IModelChangedEvent;
 import org.eclipse.pde.internal.core.iproduct.IArgumentsInfo;
 import org.eclipse.pde.internal.core.iproduct.IProduct;
@@ -39,6 +40,7 @@ import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.dnd.Clipboard;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.layout.GridData;
+import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
@@ -82,8 +84,7 @@ public class ArgumentsSection extends PDESection {
 	protected void createClient(Section section, FormToolkit toolkit) {
 
 		section.setLayout(FormLayoutFactory.createClearGridLayout(false, 1));
-		GridData data = new GridData(GridData.FILL_BOTH);
-		section.setLayoutData(data);
+		GridDataFactory.fillDefaults().align(SWT.FILL, SWT.FILL).grab(true, true).applyTo(section);
 
 		section.setText(PDEUIMessages.ArgumentsSection_title);
 		section.setDescription(PDEUIMessages.ArgumentsSection_desc);
@@ -136,8 +137,12 @@ public class ArgumentsSection extends PDESection {
 
 		IActionBars actionBars = getPage().getPDEEditor().getEditorSite().getActionBars();
 
-		fProgramArgs = new FormEntry(client, toolkit, PDEUIMessages.ArgumentsSection_program, SWT.MULTI | SWT.WRAP);
-		fProgramArgs.getText().setLayoutData(new GridData(GridData.FILL_BOTH));
+		int argsStyle = SWT.MULTI | SWT.WRAP | SWT.V_SCROLL;
+		GridDataFactory argsGridData = GridDataFactory.swtDefaults().align(SWT.FILL, SWT.FILL).grab(true, true)
+				.hint(100, SWT.DEFAULT);
+		fProgramArgs = new FormEntry(client, toolkit, PDEUIMessages.ArgumentsSection_program, argsStyle);
+		argsGridData.applyTo(fProgramArgs.getText());
+
 		fProgramArgs.setFormEntryListener(new FormEntryAdapter(this, actionBars) {
 			@Override
 			public void textValueChanged(FormEntry entry) {
@@ -145,11 +150,18 @@ public class ArgumentsSection extends PDESection {
 				info.setProgramArguments(entry.getValue().trim(), fLastTab, fLastArch[fLastTab]);
 				updateArgumentPreview(info);
 			}
+
+			@Override
+			public void textDirty(FormEntry entry) {
+				updateHeightHint(entry);
+				super.textDirty(entry);
+			}
 		});
 		fProgramArgs.setEditable(isEditable());
+		updateHeightHint(fProgramArgs);
 
-		fVMArgs = new FormEntry(client, toolkit, PDEUIMessages.ArgumentsSection_vm, SWT.MULTI | SWT.WRAP);
-		fVMArgs.getText().setLayoutData(new GridData(GridData.FILL_BOTH));
+		fVMArgs = new FormEntry(client, toolkit, PDEUIMessages.ArgumentsSection_vm, argsStyle);
+		argsGridData.applyTo(fVMArgs.getText());
 		fVMArgs.setFormEntryListener(new FormEntryAdapter(this, actionBars) {
 			@Override
 			public void textValueChanged(FormEntry entry) {
@@ -157,12 +169,20 @@ public class ArgumentsSection extends PDESection {
 				info.setVMArguments(entry.getValue().trim(), fLastTab, fLastArch[fLastTab]);
 				updateArgumentPreview(info);
 			}
+
+			@Override
+			public void textDirty(FormEntry entry) {
+				updateHeightHint(entry);
+				super.textDirty(entry);
+			}
 		});
 		fVMArgs.setEditable(isEditable());
+		updateHeightHint(fVMArgs);
 
-		fPreviewArgs = new FormEntry(client, toolkit, PDEUIMessages.ArgumentsSection_preview, SWT.MULTI | SWT.WRAP);
-		fPreviewArgs.getText().setLayoutData(new GridData(GridData.FILL_BOTH));
+		fPreviewArgs = new FormEntry(client, toolkit, PDEUIMessages.ArgumentsSection_preview, argsStyle);
+		argsGridData.applyTo(fPreviewArgs.getText());
 		fPreviewArgs.setEditable(false);
+		updateHeightHint(fPreviewArgs);
 
 		toolkit.paintBordersFor(client);
 		section.setClient(client);
@@ -186,6 +206,8 @@ public class ArgumentsSection extends PDESection {
 		IArgumentsInfo launcherArguments = getLauncherArguments();
 		fProgramArgs.setValue(launcherArguments.getProgramArguments(fLastTab, fLastArch[fLastTab]), true);
 		fVMArgs.setValue(launcherArguments.getVMArguments(fLastTab, fLastArch[fLastTab]), true);
+		updateHeightHint(fProgramArgs);
+		updateHeightHint(fVMArgs);
 		updateArgumentPreview(launcherArguments);
 		super.refresh();
 	}
@@ -266,6 +288,29 @@ public class ArgumentsSection extends PDESection {
 			buffer.append(args);
 		}
 		fPreviewArgs.setValue(buffer.toString());
+		updateHeightHint(fPreviewArgs);
+	}
+
+	private static final int MIN_ARGS_LINES = 2;
+	private static final int MAX_COMPACT_ARGS_LINES = 8;
+
+	private void updateHeightHint(FormEntry entry) {
+		Text text = entry.getText();
+		String value = text.getText();
+		int lines = (int) value.lines().count();
+		int lineHeight = text.getLineHeight();
+		GridData layoutData = (GridData) text.getLayoutData();
+		layoutData.minimumHeight = lineHeight * 2;
+		layoutData.heightHint = lines > 0
+				? Math.min(Math.max(lines, MIN_ARGS_LINES), MAX_COMPACT_ARGS_LINES) * lineHeight
+				: SWT.DEFAULT;
+
+		int textWidth = text.getBounds().width;
+		if (textWidth > 0 && text.getParent().getLayout() instanceof GridLayout containerGridLayout) {
+			// Workaround to avoid horizontal shrink on re-layouting
+			layoutData.widthHint = textWidth - (containerGridLayout.horizontalSpacing * 2);
+		}
+		text.requestLayout();
 	}
 
 }

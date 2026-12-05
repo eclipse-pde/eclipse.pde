@@ -65,7 +65,7 @@ public class AboutSection extends PDESection {
 		section.setLayout(FormLayoutFactory.createClearGridLayout(false, 1));
 		GridData data = new GridData(GridData.FILL_BOTH);
 		data.widthHint = 300;
-		data.heightHint = 70;
+		data.heightHint = 150;
 		section.setLayoutData(data);
 
 		section.setText(PDEUIMessages.AboutSection_title);
