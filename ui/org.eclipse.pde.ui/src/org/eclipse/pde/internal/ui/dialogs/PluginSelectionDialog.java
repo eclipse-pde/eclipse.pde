@@ -86,6 +86,9 @@ public class PluginSelectionDialog extends FilteredItemsSelectionDialog {
 
 	private class PluginSearchComparator implements Comparator<Object> {
 
+		// snapshot: the field changes on the UI thread while the refresh job sorts
+		private final String pattern = originalPattern == null ? "" : originalPattern; //$NON-NLS-1$
+
 		@Override
 		public int compare(Object o1, Object o2) {
 			int id1 = getId(o1);
@@ -112,11 +115,10 @@ public class PluginSelectionDialog extends FilteredItemsSelectionDialog {
 		}
 
 		private int comparePlugins(IPluginBase ipmb1, IPluginBase ipmb2) {
-			if (ipmb1.getId().startsWith(originalPattern) && !ipmb2.getId().startsWith(originalPattern)) {
-				return -1;
-			}
-			if (!ipmb1.getId().startsWith(originalPattern) && ipmb2.getId().startsWith(originalPattern)) {
-				return 1;
+			boolean s1 = ipmb1.getId().startsWith(pattern);
+			boolean s2 = ipmb2.getId().startsWith(pattern);
+			if (s1 != s2) {
+				return s1 ? -1 : 1;
 			}
 			return ipmb1.getId().compareTo(ipmb2.getId());
 		}
