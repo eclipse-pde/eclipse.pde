@@ -14,6 +14,7 @@
 
 package org.eclipse.pde.internal.ui.views.imagebrowser;
 
+import java.io.IOException;
 import java.lang.ref.SoftReference;
 import java.util.concurrent.Callable;
 import java.util.regex.Matcher;
@@ -29,12 +30,19 @@ public class ImageElement {
 	private static final Pattern PLUGIN_PATTERN = Pattern.compile("([a-zA-Z0-9]+\\.[a-zA-Z0-9\\.]+)_.+"); //$NON-NLS-1$
 	private SoftReference<ImageData> mImageData;
 	private final Callable<ImageData> mImageProvider;
+	private final Callable<byte[]> mContentProvider;
 	private final String mPlugin;
 	private final String mPath;
 
 	public ImageElement(final Callable<ImageData> imageProvider, final String plugin, final String path) {
+		this(imageProvider, null, plugin, path);
+	}
+
+	public ImageElement(final Callable<ImageData> imageProvider, final Callable<byte[]> contentProvider,
+			final String plugin, final String path) {
 		mImageData = new SoftReference<>(null);
 		mImageProvider = imageProvider;
+		mContentProvider = contentProvider;
 		mPlugin = plugin;
 		mPath = path;
 	}
@@ -71,6 +79,23 @@ public class ImageElement {
 			mImageData = new SoftReference<>(imageData);
 		}
 		return imageData;
+	}
+
+	/**
+	 * @return the unmodified bytes of the image file, or <code>null</code> if
+	 *         they are not available
+	 */
+	public byte[] getContent() throws IOException {
+		if (mContentProvider == null) {
+			return null;
+		}
+		try {
+			return mContentProvider.call();
+		} catch (IOException e) {
+			throw e;
+		} catch (Exception e) {
+			throw new IOException(e);
+		}
 	}
 
 	public String getFileName() {

@@ -18,6 +18,7 @@ package org.eclipse.pde.internal.ui.views.imagebrowser;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 
 import org.eclipse.core.commands.AbstractHandler;
 import org.eclipse.core.commands.ExecutionEvent;
@@ -68,15 +69,8 @@ public class SaveToWorkspace extends AbstractHandler {
 						}
 					}
 
-					int imageType = getImageType(result);
 					try {
-						ByteArrayOutputStream out = new ByteArrayOutputStream();
-
-						ImageLoader imageLoader = new ImageLoader();
-						imageLoader.data = new ImageData[] {data.getImageData()};
-						imageLoader.save(out, imageType);
-
-						ByteArrayInputStream in = new ByteArrayInputStream(out.toByteArray());
+						ByteArrayInputStream in = new ByteArrayInputStream(encode(data, result));
 						if (exists) {
 							file.setContents(in, true, false, null);
 						} else {
@@ -85,7 +79,7 @@ public class SaveToWorkspace extends AbstractHandler {
 
 						file.getParent().refreshLocal(IResource.DEPTH_ZERO, null);
 
-					} catch (CoreException e) {
+					} catch (CoreException | IOException e) {
 						PDEPlugin.log(e);
 					}
 				}
@@ -93,7 +87,26 @@ public class SaveToWorkspace extends AbstractHandler {
 		return null;
 	}
 
-	private int getImageType(final IPath path) {
+	/**
+	 * Returns the bytes to store for the given target path. An SVG is copied
+	 * unchanged, everything else is encoded from the loaded image by the target's
+	 * file extension.
+	 */
+	public static byte[] encode(ImageElement element, IPath target) throws IOException {
+		if ("svg".equalsIgnoreCase(target.getFileExtension())) { //$NON-NLS-1$
+			byte[] content = element.getContent();
+			if (content != null && element.getFileName().toLowerCase().endsWith(".svg")) { //$NON-NLS-1$
+				return content;
+			}
+		}
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		ImageLoader imageLoader = new ImageLoader();
+		imageLoader.data = new ImageData[] { element.getImageData() };
+		imageLoader.save(out, getImageType(target));
+		return out.toByteArray();
+	}
+
+	private static int getImageType(final IPath path) {
 		String extension = path.getFileExtension();
 		if ("gif".equalsIgnoreCase(extension)) { //$NON-NLS-1$
 			return SWT.IMAGE_GIF;
