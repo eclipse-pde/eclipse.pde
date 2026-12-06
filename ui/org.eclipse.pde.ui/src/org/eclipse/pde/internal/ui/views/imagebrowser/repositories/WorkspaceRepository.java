@@ -80,7 +80,7 @@ public class WorkspaceRepository extends AbstractRepository {
 								// look for image files
 								if (isImageName(proxy.getName())) {
 									IFile resource = (IFile) proxy.requestResource();
-									addImageElement(new ImageElement(() -> createImageData(resource), pluginName, resource.getProjectRelativePath().toPortableString()));
+									addImageElement(new ImageElement(() -> createImageData(resource), () -> readContent(resource), pluginName, resource.getProjectRelativePath().toPortableString()));
 
 									if (monitor.isCanceled()) {
 										throw new OperationCanceledException();

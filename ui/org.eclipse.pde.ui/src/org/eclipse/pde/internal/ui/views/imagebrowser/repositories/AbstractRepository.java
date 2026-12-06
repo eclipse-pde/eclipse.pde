@@ -19,6 +19,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.Collection;
 import java.util.Enumeration;
 import java.util.HashSet;
@@ -97,6 +98,22 @@ public abstract class AbstractRepository extends Job {
 		}
 	}
 
+	protected byte[] readContent(final IFile file) throws CoreException, IOException {
+		try (InputStream s = file.getContents()) {
+			return s.readAllBytes();
+		}
+	}
+
+	protected byte[] readContent(final File file) throws IOException {
+		return Files.readAllBytes(file.toPath());
+	}
+
+	protected byte[] readContent(final File jarFile, final ZipEntry entry) throws IOException {
+		try (ZipFile zipFile = new ZipFile(jarFile); InputStream s = zipFile.getInputStream(entry)) {
+			return s.readAllBytes();
+		}
+	}
+
 	protected ImageData createImageData(final File file) throws CoreException {
 		try (InputStream s = new BufferedInputStream(new FileInputStream(file))) {
 			return new ImageData(s);
@@ -148,7 +165,7 @@ public abstract class AbstractRepository extends Job {
 			while ((entries.hasMoreElements()) && (!monitor.isCanceled())) {
 				ZipEntry entry = entries.nextElement();
 				if (isImageName(entry.getName())) {
-					addImageElement(new ImageElement(() -> createImageData(jarFile, entry), jarFile.getName(), entry.getName()));
+					addImageElement(new ImageElement(() -> createImageData(jarFile, entry), () -> readContent(jarFile, entry), jarFile.getName(), entry.getName()));
 				}
 			}
 		} catch (IOException e) {
@@ -183,7 +200,7 @@ public abstract class AbstractRepository extends Job {
 
 						} else {
 							if (isImage(resource)) {
-								addImageElement(new ImageElement(() -> createImageData(resource), pluginName, resource.getAbsolutePath().substring(directoryPathLength)));
+								addImageElement(new ImageElement(() -> createImageData(resource), () -> readContent(resource), pluginName, resource.getAbsolutePath().substring(directoryPathLength)));
 							}
 						}
 					}
