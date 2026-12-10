@@ -340,6 +340,7 @@ public class PDECoreMessages extends NLS {
 	public static String XMLTextChangeListener_editNames_removeNode;
 
 	public static String SearchablePluginsManager_createProjectTaskName;
+	public static String SearchablePluginsManager_saveStatesJobName;
 
 	public static String SourceEntryErrorReporter_0;
 	public static String SourceEntryErrorReporter_1;
