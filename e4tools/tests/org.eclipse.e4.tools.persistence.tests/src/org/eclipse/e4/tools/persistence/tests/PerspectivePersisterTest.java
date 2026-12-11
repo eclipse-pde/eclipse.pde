@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Paths;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 import org.eclipse.e4.tools.internal.persistence.IWorkbenchState;
 import org.eclipse.e4.tools.internal.persistence.util.CommonUtil;
@@ -25,6 +27,8 @@ import org.junit.jupiter.api.Test;
 class PerspectivePersisterTest {
 	
 	private Display display = null;
+
+	private final AtomicBoolean checkScheduled = new AtomicBoolean();
 	
 	@BeforeEach
 	void setUp() throws Exception {
@@ -45,9 +49,7 @@ class PerspectivePersisterTest {
 			@Override
 			public void postWindowOpen(IWorkbenchWindowConfigurer configurer) {
 				super.createWorkbenchWindowAdvisor(configurer);
-				String serializedPerspective = PerspectivePersister.serializePerspectiveAndPartStates(TestPerspective.ID);
-				future.complete(serializedPerspective);
-				PlatformUI.getWorkbench().close();			
+				runAfterWindowOpened(future, () -> PerspectivePersister.serializePerspectiveAndPartStates(TestPerspective.ID));
 			}
 			
 		};
@@ -70,11 +72,11 @@ class PerspectivePersisterTest {
 			@Override
 			public void postWindowOpen(IWorkbenchWindowConfigurer configurer) {
 				super.createWorkbenchWindowAdvisor(configurer);
-				CommonUtil.getCurrentMainWindow().getContext().activate();
-				PerspectivePersister.restoreWorkbenchState(state);
-				String serializedPerspective = PerspectivePersister.serializePerspectiveAndPartStates(TestPerspective.ID);
-				future.complete(serializedPerspective);
-				PlatformUI.getWorkbench().close();
+				runAfterWindowOpened(future, () -> {
+					CommonUtil.getCurrentMainWindow().getContext().activate();
+					PerspectivePersister.restoreWorkbenchState(state);
+					return PerspectivePersister.serializePerspectiveAndPartStates(TestPerspective.ID);
+				});
 			}
 			
 		};
@@ -85,4 +87,22 @@ class PerspectivePersisterTest {
 		
 	}
 
+	/**
+	 * Runs the check and closes the workbench once the window is fully rendered,
+	 * since postWindowOpen can be called while the window is still being created.
+	 */
+	private void runAfterWindowOpened(CompletableFuture<String> future, Supplier<String> check) {
+		if (!checkScheduled.compareAndSet(false, true)) {
+			return;
+		}
+		display.asyncExec(() -> {
+			try {
+				future.complete(check.get());
+			} catch (RuntimeException e) {
+				future.completeExceptionally(e);
+			} finally {
+				PlatformUI.getWorkbench().close();
+			}
+		});
+	}
 }
