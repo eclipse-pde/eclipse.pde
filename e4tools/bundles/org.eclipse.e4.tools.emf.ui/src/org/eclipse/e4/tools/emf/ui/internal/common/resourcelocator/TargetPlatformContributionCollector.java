@@ -92,7 +92,7 @@ public abstract class TargetPlatformContributionCollector extends ClassContribut
 	private final Pattern patternFile;
 	protected String cacheName;
 	private volatile int cacheGeneration;
-	private Job indexJob;
+	Job indexJob;
 	private Job discardedJob;
 
 	static class Entry {
@@ -275,11 +275,16 @@ public abstract class TargetPlatformContributionCollector extends ClassContribut
 		final Job current;
 		final boolean started;
 		synchronized (this) {
-			if (indexJob != null && !cacheEntry.isEmpty()) {
-				return;
-			}
 			started = indexJob == null || indexJob.getState() == Job.NONE;
 			if (started) {
+				if (indexJob != null) {
+					final IStatus result = indexJob.getResult();
+					if (result != null && result.isOK()) {
+						return;
+					}
+					// a cancelled run left an incomplete cache behind
+					clearEntries();
+				}
 				indexJob = startIndexJob(providerStatusCallback);
 			}
 			current = indexJob;

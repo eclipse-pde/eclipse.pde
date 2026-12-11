@@ -15,8 +15,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 
+import org.eclipse.core.runtime.IProgressMonitor;
+import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.NullProgressMonitor;
+import org.eclipse.core.runtime.Status;
+import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.e4.tools.emf.ui.common.IClassContributionProvider.ContributionData;
 import org.eclipse.e4.tools.emf.ui.common.IClassContributionProvider.ContributionResultHandler;
 import org.eclipse.e4.tools.emf.ui.common.IClassContributionProvider.Filter;
@@ -54,6 +60,61 @@ public class TargetPlatformContributionCollectorTest {
 		});
 
 		assertEquals(List.of(0), hints);
+	}
+
+	@Test
+	public void testSearchWaitsForRunningIndex() throws InterruptedException {
+		TargetPlatformContributionCollector collector = TargetPlatformClassContributionCollector.getInstance();
+		CountDownLatch release = new CountDownLatch(1);
+		Job index = new Job("index") { //$NON-NLS-1$
+			@Override
+			protected IStatus run(IProgressMonitor monitor) {
+				try {
+					release.await();
+				} catch (InterruptedException e) {
+					return Status.CANCEL_STATUS;
+				}
+				collector.cacheEntry.add(createEntry("Sample1")); //$NON-NLS-1$
+				return Status.OK_STATUS;
+			}
+		};
+		synchronized (collector) {
+			collector.clearModelCache();
+			collector.cacheEntry.add(createEntry("Sample0")); //$NON-NLS-1$
+			collector.indexJob = index;
+		}
+		index.schedule();
+		List<String> found = new CopyOnWriteArrayList<>();
+		Thread search = new Thread(() -> collector.findContributions(createFilter(), new ContributionResultHandler() {
+			@Override
+			public void result(ContributionData data) {
+				found.add(data.className);
+			}
+
+			@Override
+			public void moreResults(int hint, Filter filter) {
+				// not of interest
+			}
+		}));
+		try {
+			search.start();
+			search.join(500);
+			release.countDown();
+			search.join(10_000);
+			assertEquals(List.of("Sample0", "Sample1"), found); //$NON-NLS-1$ //$NON-NLS-2$
+		} finally {
+			release.countDown();
+			collector.clearModelCache();
+		}
+	}
+
+	private static TargetPlatformContributionCollector.Entry createEntry(String name) {
+		TargetPlatformContributionCollector.Entry entry = new TargetPlatformContributionCollector.Entry();
+		entry.name = name;
+		entry.path = ""; //$NON-NLS-1$
+		entry.installLocation = "location"; //$NON-NLS-1$
+		entry.bundleSymName = "bundle"; //$NON-NLS-1$
+		return entry;
 	}
 
 	private static Filter createFilter() {
