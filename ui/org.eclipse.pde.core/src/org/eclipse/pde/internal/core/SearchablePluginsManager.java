@@ -45,6 +45,7 @@ import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.NullProgressMonitor;
 import org.eclipse.core.runtime.SubMonitor;
 import org.eclipse.core.runtime.jobs.ISchedulingRule;
+import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.jdt.core.ElementChangedEvent;
 import org.eclipse.jdt.core.IClasspathContainer;
 import org.eclipse.jdt.core.IClasspathEntry;
@@ -81,6 +82,7 @@ public class SearchablePluginsManager implements IFileAdapterFactory, IPluginMod
 	private final Listener fElementListener;
 	private Set<String> fPluginIdSet;
 	private ArrayList<IPluginModelListener> fListeners;
+	private Job fSaveJob;
 
 	class Listener implements IElementChangedListener {
 		@Override
@@ -434,15 +436,22 @@ public class SearchablePluginsManager implements IFileAdapterFactory, IPluginMod
 				}
 			}
 		};
-		try {
-			if (workspace.isTreeLocked()) {
-				runnable.run(null);
-			} else {
-				IResourceRuleFactory factory = workspace.getRuleFactory();
-				IWorkspaceRoot root = workspace.getRoot();
-				ISchedulingRule rule = factory.modifyRule(root);
-				workspace.run(runnable, rule, IWorkspace.AVOID_UPDATE, null);
+		IResourceRuleFactory factory = workspace.getRuleFactory();
+		ISchedulingRule rule = factory.modifyRule(workspace.getRoot());
+		if (workspace.isTreeLocked()) {
+			// resources cannot be modified during a resource change notification
+			synchronized (this) {
+				if (fSaveJob == null) {
+					fSaveJob = Job.create(PDECoreMessages.SearchablePluginsManager_saveStatesJobName, runnable);
+					fSaveJob.setSystem(true);
+				}
+				fSaveJob.setRule(rule);
+				fSaveJob.schedule();
 			}
+			return;
+		}
+		try {
+			workspace.run(runnable, rule, IWorkspace.AVOID_UPDATE, null);
 		} catch (CoreException e) {
 			PDECore.log(e);
 		}
