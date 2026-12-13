@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2000, 2024 IBM Corporation and others.
+ * Copyright (c) 2000, 2026 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -45,6 +45,7 @@ import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.core.runtime.Status;
+import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.jdt.launching.JavaRuntime;
 import org.eclipse.jdt.launching.environments.IExecutionEnvironment;
 import org.eclipse.osgi.service.resolver.BundleDescription;
@@ -407,8 +408,26 @@ public class TargetPlatformHelper {
 			}
 			return List.of(jreProfile);
 		}
-		IExecutionEnvironment[] environments = JavaRuntime.getExecutionEnvironmentsManager().getExecutionEnvironments();
+		IExecutionEnvironment[] environments;
+		try {
+			environments = JavaRuntime.getExecutionEnvironmentsManager().getExecutionEnvironments();
+		} catch (RuntimeException | LinkageError e) {
+			// JDT launching needs a running OSGi framework, but API tools also
+			// run headless from Ant and Maven. Don't log, ILog needs OSGi too.
+			return getJavaSEExecutionEnvironments();
+		}
 		return Arrays.stream(environments).map(IExecutionEnvironment::getId).toList();
+	}
+
+	/**
+	 * Returns the ids of the J2SE and JavaSE execution environments of all Java
+	 * versions known to JDT core.
+	 */
+	private static List<String> getJavaSEExecutionEnvironments() {
+		return JavaCore.getAllVersions().stream() //
+				.filter(v -> JavaCore.compareJavaVersions(v, JavaCore.VERSION_1_2) >= 0)
+				.map(v -> (JavaCore.compareJavaVersions(v, JavaCore.VERSION_1_5) <= 0 ? "J2SE-" : "JavaSE-") + v) //$NON-NLS-1$ //$NON-NLS-2$
+				.toList();
 	}
 
 	/**
