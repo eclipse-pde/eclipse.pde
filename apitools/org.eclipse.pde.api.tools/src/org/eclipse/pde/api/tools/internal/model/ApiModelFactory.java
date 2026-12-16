@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2008, 2024 IBM Corporation and others.
+ * Copyright (c) 2008, 2026 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -44,6 +44,7 @@ import org.eclipse.pde.core.target.ITargetHandle;
 import org.eclipse.pde.core.target.ITargetLocation;
 import org.eclipse.pde.core.target.ITargetPlatformService;
 import org.eclipse.pde.core.target.TargetBundle;
+import org.eclipse.pde.internal.core.PDECore;
 import org.eclipse.pde.internal.core.target.ExternalFileTargetHandle;
 import org.eclipse.pde.internal.core.target.TargetDefinitionPersistenceHelper;
 import org.eclipse.pde.internal.core.target.WorkspaceFileTargetHandle;
@@ -72,9 +73,15 @@ public class ApiModelFactory {
 	private static long fNextId = 0L;
 
 	/**
-	 * @return a viable int id for a bundle
+	 * Returns an id for a bundle that is added to the state of the given
+	 * baseline. The workspace baseline shares its state with the PDE target
+	 * platform, so its bundles take an id from PDE: an id PDE also hands out
+	 * would make it refuse to add its own bundle to the state.
 	 */
-	private static long getBundleID() {
+	private static long getBundleID(IApiBaseline baseline) {
+		if (baseline instanceof WorkspaceBaseline) {
+			return PDECore.getDefault().getModelManager().getState().getNextId();
+		}
 		return fNextId++;
 	}
 
@@ -91,7 +98,7 @@ public class ApiModelFactory {
 	 * @exception CoreException if unable to create the component
 	 */
 	public static IApiComponent newApiComponent(IApiBaseline baseline, String location) throws CoreException {
-		BundleComponent component = new BundleComponent(baseline, location, getBundleID());
+		BundleComponent component = new BundleComponent(baseline, location, getBundleID(baseline));
 		if (component.isValidBundle()) {
 			return component;
 		}
@@ -122,9 +129,9 @@ public class ApiModelFactory {
 		IResource resource = model.getUnderlyingResource();
 		IProject project = resource != null ? resource.getProject() : null;
 		if (project != null && project.exists() && !Util.isBinaryProject(project)) {
-			component = new ProjectComponent(baseline, location, project, model, getBundleID());
+			component = new ProjectComponent(baseline, location, project, model, getBundleID(baseline));
 		} else {
-			component = new BundleComponent(baseline, location, getBundleID());
+			component = new BundleComponent(baseline, location, getBundleID(baseline));
 		}
 		if (component.isValidBundle()) {
 			return component;
