@@ -416,7 +416,7 @@ public class MinimalState {
 		}
 	}
 
-	public long getNextId() {
+	public synchronized long getNextId() {
 		return ++fId;
 	}
 
