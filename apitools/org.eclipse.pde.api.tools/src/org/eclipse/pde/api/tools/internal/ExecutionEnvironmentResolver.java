@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-import org.eclipse.core.runtime.ILog;
+import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.pde.api.tools.internal.provisional.ApiPlugin;
@@ -36,6 +36,9 @@ import org.eclipse.pde.internal.core.util.ManifestUtils;
  *
  * If there is no supported EE, the latest supported version is returned and a
  * warning is logged.
+ *
+ * Must work without an OSGi framework, as the API tools Ant tasks and Maven
+ * run it headless.
  */
 public class ExecutionEnvironmentResolver {
 
@@ -73,7 +76,8 @@ public class ExecutionEnvironmentResolver {
 	}
 
 	private static String useLatestSupportedVersion(String msg) {
-		ILog.get().log(Status.warning(msg + ", falling back to Java " + LATEST_SUPPORTED_JAVA_VERSION)); //$NON-NLS-1$
+		ApiPlugin.log(new Status(IStatus.WARNING, ApiPlugin.PLUGIN_ID,
+				msg + ", falling back to Java " + LATEST_SUPPORTED_JAVA_VERSION)); //$NON-NLS-1$
 		return LATEST_SUPPORTED_JAVA_VERSION;
 	}
 }
