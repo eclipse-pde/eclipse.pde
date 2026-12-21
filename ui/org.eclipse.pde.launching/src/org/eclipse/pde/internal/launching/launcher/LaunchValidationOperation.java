@@ -69,6 +69,10 @@ public class LaunchValidationOperation implements IWorkspaceRunnable {
 		// Only add the highest EE of the supplied VM, to match the runtime's behavior
 		for (int i = envs.length - 1; i > 0; i--) {
 			IExecutionEnvironment env = envs[i];
+			if (env.getId().startsWith("JavaSE/compact")) { //$NON-NLS-1$
+				// sorted after the full JavaSE environment of the same version, but only a subset of it
+				continue;
+			}
 			// add java profiles for those EE's that have a .profile file in the current system bundle
 			Properties profileProps = getJavaProfileProperties(env.getId());
 			if (profileProps == null) {
