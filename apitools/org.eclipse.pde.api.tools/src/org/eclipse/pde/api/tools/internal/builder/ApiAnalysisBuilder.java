@@ -365,20 +365,33 @@ public class ApiAnalysisBuilder extends IncrementalProjectBuilder {
 			return projects;
 		}
 		boolean fullBuild = kind == FULL_BUILD;
+		// Resource deltas can only be requested while this builder is being
+		// executed by the build manager: getDelta() called from another thread
+		// after build() returned would compute the delta for whatever builder
+		// is running at that time, and freeze the workspace tree that builder
+		// (or a resource operation of it) is currently modifying.
+		IResourceDelta[] deltas = fullBuild ? new IResourceDelta[0] : getDeltas(projects);
 		if (isRunningAsJob()) {
+			if (ApiAnalysisJob.cancelSimilarJobs(currentproject, null)) {
+				fullBuild = true;
+				deltas = new IResourceDelta[0];
+			}
 			ApiAnalysisJob job = new ApiAnalysisJob(BuilderMessages.api_analysis_builder, currentproject, fullBuild,
-					wbaseline, projects);
-			job.cancelSimilarJobs(fullBuild);
+					wbaseline, projects, deltas);
 			job.schedule(100);
 			job.setPriority(Job.DECORATE);
 		} else {
-			work(fullBuild, wbaseline, projects, monitor);
+			work(fullBuild, wbaseline, projects, deltas, monitor);
 		}
 		return projects;
 	}
 
-	protected void work(final boolean fullBuild, IApiBaseline wbaseline, IProject[] projects, IProgressMonitor monitor)
-			throws CoreException {
+	/**
+	 * @param deltas resource deltas computed during
+	 *               {@link #build(int, Map, IProgressMonitor)}
+	 */
+	private void work(final boolean fullBuild, IApiBaseline wbaseline, IProject[] projects,
+			IResourceDelta[] deltas, IProgressMonitor monitor) throws CoreException {
 		SubMonitor localMonitor = SubMonitor.convert(monitor, BuilderMessages.api_analysis_builder, 8);
 
 		IApiBaseline baseline = ApiPlugin.getDefault().getApiBaselineManager().getDefaultApiBaseline();
@@ -396,7 +409,6 @@ public class ApiAnalysisBuilder extends IncrementalProjectBuilder {
 				} else if (worthDoingFullBuild(projects)) {
 					buildAll(baseline, wbaseline, switchMonitor);
 				} else {
-					IResourceDelta[] deltas = getDeltas(projects);
 					if (deltas.length < 1) {
 						buildAll(baseline, wbaseline, switchMonitor);
 					} else {
@@ -528,14 +540,17 @@ public class ApiAnalysisBuilder extends IncrementalProjectBuilder {
 		private final IApiBaseline wbaseline;
 		private final IProject[] projects;
 		private final IProject project;
+		private final IResourceDelta[] deltas;
 
 		public ApiAnalysisJob(String name, IProject project, boolean fullBuild, IApiBaseline wbaseline,
-				IProject[] projects) {
+				IProject[] projects, IResourceDelta[] deltas) {
 			super(name);
 			this.project = project;
 			this.fullBuild = fullBuild;
 			this.wbaseline = wbaseline;
 			this.projects = projects;
+			// deltas must be computed by the builder, never call getDelta() from the job
+			this.deltas = deltas;
 			// Intentionally not using project as rule to allow run in parallel with build
 			// locking entire workspace
 			setRule(new ApiAnalysisJobRule(project));
@@ -544,7 +559,7 @@ public class ApiAnalysisBuilder extends IncrementalProjectBuilder {
 		@Override
 		public IStatus run(IProgressMonitor monitor) {
 			try {
-				work(fullBuild, wbaseline, projects, monitor);
+				work(fullBuild, wbaseline, projects, deltas, monitor);
 			} catch (CoreException e) {
 				IStatus status = e.getStatus();
 				if (monitor.isCanceled()) {
@@ -570,12 +585,23 @@ public class ApiAnalysisBuilder extends IncrementalProjectBuilder {
 				Job.getJobManager().join(ResourcesPlugin.FAMILY_AUTO_BUILD, monitor);
 			} catch (OperationCanceledException | InterruptedException e1) {
 				// nothing to do
+				return;
 			}
-			cancelSimilarJobs(fullBuild);
+			if (monitor.isCanceled()) {
+				return;
+			}
+			boolean othersCancellled = cancelSimilarJobs(project, this);
 			IStatus s = new Status(IStatus.INFO, ApiAnalysisBuilder.class,
 					"Re-scheduling API analysis for " + project.getName(), e); //$NON-NLS-1$
 			ApiPlugin.log(s);
-			schedule();
+			if (!othersCancellled) {
+				schedule();
+			} else {
+				ApiAnalysisJob fullJob = new ApiAnalysisJob(BuilderMessages.api_analysis_builder, currentproject, true,
+						wbaseline, projects, new IResourceDelta[0]);
+				fullJob.setPriority(getPriority());
+				fullJob.schedule();
+			}
 		}
 
 		@Override
@@ -583,14 +609,17 @@ public class ApiAnalysisBuilder extends IncrementalProjectBuilder {
 			return super.belongsTo(family) || ApiAnalysisJob.class == family;
 		}
 
-		void cancelSimilarJobs(boolean fullBuild) {
+		static boolean cancelSimilarJobs(IProject project, ApiAnalysisJob current) {
+			boolean cancelled = false;
 			Job[] jobs = Job.getJobManager().find(ApiAnalysisJob.class);
 			for (Job job : jobs) {
 				ApiAnalysisJob ajob = (ApiAnalysisJob) job;
-				if (fullBuild == ajob.fullBuild && project.equals(ajob.project)) {
-					job.cancel();
+				if (ajob != current && project.equals(ajob.project)) {
+					ajob.cancel();
+					cancelled = true;
 				}
 			}
+			return cancelled;
 		}
 	}
 
