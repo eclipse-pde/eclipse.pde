@@ -353,11 +353,8 @@ public class ApiAnalysisBuilder extends IncrementalProjectBuilder {
 		if (ApiPlugin.DEBUG_BUILDER) {
 			System.out.println("\nApiAnalysisBuilder: Starting build of " + this.currentproject.getName() + " @ " + new Date(System.currentTimeMillis())); //$NON-NLS-1$ //$NON-NLS-2$
 		}
-		IApiBaseline wbaseline = ApiPlugin.getDefault().getApiBaselineManager().getWorkspaceBaseline();
+		IApiBaseline wbaseline = getWorkspaceBaseline();
 		if (wbaseline == null) {
-			if (ApiPlugin.DEBUG_BUILDER) {
-				System.err.println("ApiAnalysisBuilder: Could not retrieve a workspace baseline"); //$NON-NLS-1$
-			}
 			return NO_PROJECTS;
 		}
 		final IProject[] projects = getRequiredProjects(true);
@@ -377,7 +374,7 @@ public class ApiAnalysisBuilder extends IncrementalProjectBuilder {
 				deltas = new IResourceDelta[0];
 			}
 			ApiAnalysisJob job = new ApiAnalysisJob(BuilderMessages.api_analysis_builder, currentproject, fullBuild,
-					wbaseline, projects, deltas);
+					projects, deltas);
 			job.schedule(100);
 			job.setPriority(Job.DECORATE);
 		} else {
@@ -537,17 +534,15 @@ public class ApiAnalysisBuilder extends IncrementalProjectBuilder {
 	public class ApiAnalysisJob extends Job {
 
 		private final boolean fullBuild;
-		private final IApiBaseline wbaseline;
 		private final IProject[] projects;
 		private final IProject project;
 		private final IResourceDelta[] deltas;
 
-		public ApiAnalysisJob(String name, IProject project, boolean fullBuild, IApiBaseline wbaseline,
+		public ApiAnalysisJob(String name, IProject project, boolean fullBuild,
 				IProject[] projects, IResourceDelta[] deltas) {
 			super(name);
 			this.project = project;
 			this.fullBuild = fullBuild;
-			this.wbaseline = wbaseline;
 			this.projects = projects;
 			// deltas must be computed by the builder, never call getDelta() from the job
 			this.deltas = deltas;
@@ -558,6 +553,10 @@ public class ApiAnalysisBuilder extends IncrementalProjectBuilder {
 
 		@Override
 		public IStatus run(IProgressMonitor monitor) {
+			IApiBaseline wbaseline = getWorkspaceBaseline();
+			if (wbaseline == null) {
+				return Status.CANCEL_STATUS;
+			}
 			try {
 				work(fullBuild, wbaseline, projects, deltas, monitor);
 			} catch (CoreException e) {
@@ -598,7 +597,7 @@ public class ApiAnalysisBuilder extends IncrementalProjectBuilder {
 				schedule();
 			} else {
 				ApiAnalysisJob fullJob = new ApiAnalysisJob(BuilderMessages.api_analysis_builder, currentproject, true,
-						wbaseline, projects, new IResourceDelta[0]);
+						projects, new IResourceDelta[0]);
 				fullJob.setPriority(getPriority());
 				fullJob.schedule();
 			}
@@ -647,6 +646,16 @@ public class ApiAnalysisBuilder extends IncrementalProjectBuilder {
 			return project.equals(other.project);
 		}
 
+	}
+
+	private static IApiBaseline getWorkspaceBaseline() {
+		IApiBaseline wbaseline = ApiPlugin.getDefault().getApiBaselineManager().getWorkspaceBaseline();
+		if (wbaseline == null) {
+			if (ApiPlugin.DEBUG_BUILDER) {
+				System.err.println("ApiAnalysisBuilder: Could not retrieve a workspace baseline"); //$NON-NLS-1$
+			}
+		}
+		return wbaseline;
 	}
 
 	/**
