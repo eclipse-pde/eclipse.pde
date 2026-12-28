@@ -559,6 +559,13 @@ public class ApiAnalysisBuilder extends IncrementalProjectBuilder {
 			}
 			try {
 				work(fullBuild, wbaseline, projects, deltas, monitor);
+			} catch (IllegalStateException e) {
+				// Baseline changed while we are running, see
+				// org.eclipse.osgi.internal.resolver.StateImpl.basicAddBundle(BundleDescription)
+				if (project.isAccessible()) {
+					ApiPlugin.log("Retriggering API check for " + project.getName(), e); //$NON-NLS-1$
+					waitForBuildAndReschedule(monitor, e);
+				}
 			} catch (CoreException e) {
 				IStatus status = e.getStatus();
 				if (monitor.isCanceled()) {
@@ -596,7 +603,7 @@ public class ApiAnalysisBuilder extends IncrementalProjectBuilder {
 			if (!othersCancellled) {
 				schedule();
 			} else {
-				ApiAnalysisJob fullJob = new ApiAnalysisJob(BuilderMessages.api_analysis_builder, currentproject, true,
+				ApiAnalysisJob fullJob = new ApiAnalysisJob(BuilderMessages.api_analysis_builder, project, true,
 						projects, new IResourceDelta[0]);
 				fullJob.setPriority(getPriority());
 				fullJob.schedule();
