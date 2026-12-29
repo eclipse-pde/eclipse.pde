@@ -17,12 +17,10 @@ package org.eclipse.pde.internal.junit.runtime;
 import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.jdt.internal.junit.runner.RemoteTestRunner;
@@ -166,21 +164,40 @@ public class RemotePluginTestRunner extends RemoteTestRunner {
 
 	private static List<Bundle> findTestEngineBundles(VersionRange versionRange) {
 		BundleContext bundleContext = FrameworkUtil.getBundle(RemotePluginTestRunner.class).getBundleContext();
-		return Arrays.stream(bundleContext.getBundles()).filter(RemotePluginTestRunner::providesTestEngine) //
-				.filter(bundle -> isMatchingImplementation(bundle, versionRange)) //
-				.collect(Collectors.toCollection(ArrayList::new));
+		List<Bundle> engineBundles = new ArrayList<>();
+		List<Exception> errors = new ArrayList<>();
+		if (bundleContext != null) {
+			Bundle[] bundles = bundleContext.getBundles();
+			if (bundles != null) {
+				for (Bundle bundle : bundles) {
+					try {
+						if (providesTestEngine(bundle) && isMatchingImplementation(bundle, versionRange)) {
+							engineBundles.add(bundle);
+						}
+					} catch (Exception e) {
+						errors.add(e);
+					}
+				}
+			}
+		}
+		if (engineBundles.isEmpty()) {
+			IllegalStateException exception = new IllegalStateException("No JUnit Platform TestEngine bundles found for version range " + versionRange); //$NON-NLS-1$
+			for (Exception error : errors) {
+				exception.addSuppressed(error);
+			}
+			throw exception;
+		}
+		return engineBundles;
 	}
 
 	/**
 	 * Checks whether the bundle provides test engines.
 	 */
-	private static boolean providesTestEngine(Bundle bundle) {
-		try {
-			BundleWiring bundleWiring = bundle.adapt(BundleWiring.class);
+	private static boolean providesTestEngine(Bundle bundle) throws Exception {
+		BundleWiring bundleWiring = bundle.adapt(BundleWiring.class);
+		if (bundleWiring != null) {
 			Collection<String> engineProviders = bundleWiring.listResources("META-INF/services", ORG_JUNIT_PLATFORM_ENGINE_TEST_ENGINE, BundleWiring.LISTRESOURCES_LOCAL); //$NON-NLS-1$
-			return !engineProviders.isEmpty();
-		} catch (Exception e) {
-			// skip this bundle
+			return engineProviders != null && !engineProviders.isEmpty();
 		}
 		return false;
 	}
@@ -189,15 +206,17 @@ public class RemotePluginTestRunner extends RemoteTestRunner {
 	 * Checks whether a bundle providing test engines matches the given version range.
 	 * This is needed to differentiate between bundles providing JUnit 5 and/or JUnit 6 test engine implementations.
 	 */
-	private static boolean isMatchingImplementation(Bundle bundle, VersionRange versionRange) {
-		try {
-			BundleWiring bundleWiring = bundle.adapt(BundleWiring.class);
-			Class<?> clazz = bundleWiring.getClassLoader().loadClass(ORG_JUNIT_PLATFORM_ENGINE_TEST_ENGINE);
-			Bundle testEngineInterfaceBundle = FrameworkUtil.getBundle(clazz);
-			return versionRange.includes(testEngineInterfaceBundle.getVersion());
-		} catch (Exception e) {
-			return false;
+	private static boolean isMatchingImplementation(Bundle bundle, VersionRange versionRange) throws Exception {
+		BundleWiring bundleWiring = bundle.adapt(BundleWiring.class);
+		if (bundleWiring != null) {
+			ClassLoader classLoader = bundleWiring.getClassLoader();
+			if (classLoader != null) {
+				Class<?> clazz = classLoader.loadClass(ORG_JUNIT_PLATFORM_ENGINE_TEST_ENGINE);
+				Bundle testEngineInterfaceBundle = FrameworkUtil.getBundle(clazz);
+				return testEngineInterfaceBundle != null && versionRange.includes(testEngineInterfaceBundle.getVersion());
+			}
 		}
+		return false;
 	}
 
 	/**
