@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2005, 2017 IBM Corporation and others.
+ * Copyright (c) 2005, 2026 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -26,6 +26,7 @@ import org.eclipse.pde.internal.ui.PDEPlugin;
 import org.eclipse.pde.internal.ui.PDEPluginImages;
 import org.eclipse.pde.internal.ui.PDEUIMessages;
 import org.eclipse.pde.internal.ui.launcher.JREBlock;
+import org.eclipse.pde.internal.ui.launcher.PluginModelsWait;
 import org.eclipse.pde.internal.ui.launcher.ProgramBlock;
 import org.eclipse.pde.internal.ui.launcher.WorkspaceDataBlock;
 import org.eclipse.pde.launching.IPDELauncherConstants;
@@ -78,6 +79,7 @@ public class MainTab extends AbstractLauncherTab implements IPDELauncherConstant
 
 	@Override
 	public void createControl(Composite parent) {
+		PluginModelsWait.await();
 		final ScrolledComposite scrollContainer = new ScrolledComposite(parent, SWT.V_SCROLL);
 		scrollContainer.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
 
