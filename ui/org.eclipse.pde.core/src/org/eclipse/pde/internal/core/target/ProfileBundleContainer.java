@@ -31,10 +31,13 @@ import java.util.Properties;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.IProgressMonitor;
+import org.eclipse.core.runtime.Platform;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.SubMonitor;
 import org.eclipse.core.runtime.URIUtil;
 import org.eclipse.equinox.frameworkadmin.BundleInfo;
+import org.eclipse.equinox.simpleconfigurator.manipulator.SimpleConfiguratorManipulator;
+import org.eclipse.osgi.service.datalocation.Location;
 import org.eclipse.osgi.util.NLS;
 import org.eclipse.pde.core.target.ITargetDefinition;
 import org.eclipse.pde.core.target.TargetBundle;
@@ -59,6 +62,9 @@ public class ProfileBundleContainer extends AbstractBundleContainer {
 	private static final String VAR_CONFIG_DIR = "@config.dir"; //$NON-NLS-1$
 	private static final String VAR_USER_DIR = "@user.dir"; //$NON-NLS-1$
 	private static final String VAR_USER_HOME = "@user.home"; //$NON-NLS-1$
+
+	// Duplicated from org.eclipse.equinox.internal.simpleconfigurator.SimpleConfiguratorImpl
+	private static final String PROP_IGNORE_USER_CONFIGURATION = "eclipse.ignoreUserConfiguration"; //$NON-NLS-1$
 
 	/**
 	 * Constant describing the type of bundle container
@@ -122,6 +128,7 @@ public class ProfileBundleContainer extends AbstractBundleContainer {
 			if (!configurationArea.isDirectory()) {
 				throw new CoreException(Status.error(NLS.bind(Messages.ProfileBundleContainer_2, home)));
 			}
+			configurationArea = selectAreaUsedByRunningPlatform(configurationArea);
 		}
 
 		BundleInfo[] infos = P2Utils.readBundles(home, configurationArea);
@@ -164,6 +171,29 @@ public class ProfileBundleContainer extends AbstractBundleContainer {
 				localMonitor.split(1);
 			}
 		}).filter(Objects::nonNull).toArray(TargetBundle[]::new);
+	}
+
+	/**
+	 * Returns the shared configuration area if the given area is the user area of
+	 * the running platform and the framework took its bundles from the shared one.
+	 */
+	private static File selectAreaUsedByRunningPlatform(File configurationArea) {
+		Location user = Platform.getConfigurationLocation();
+		if (user == null || !configurationArea.equals(new File(user.getURL().getFile()))) {
+			return configurationArea;
+		}
+		Location shared = user.getParentLocation();
+		if (shared == null) {
+			return configurationArea;
+		}
+		File sharedArea = new File(shared.getURL().getFile());
+		boolean useShared = hasBundlesInfo(sharedArea)
+				&& (Boolean.getBoolean(PROP_IGNORE_USER_CONFIGURATION) || !hasBundlesInfo(configurationArea));
+		return useShared ? sharedArea : configurationArea;
+	}
+
+	private static boolean hasBundlesInfo(File configurationArea) {
+		return new File(configurationArea, SimpleConfiguratorManipulator.BUNDLES_INFO_PATH).isFile();
 	}
 
 	private Collection<TargetBundle> readBundleInfosFromConfigIni(File configArea, File home) {
