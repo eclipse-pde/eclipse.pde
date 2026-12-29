@@ -37,7 +37,6 @@ import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.osgi.service.resolver.BundleDescription;
 import org.eclipse.osgi.util.NLS;
 import org.eclipse.pde.core.build.IBuild;
-import org.eclipse.pde.core.plugin.IExtensions;
 import org.eclipse.pde.core.plugin.IPluginExtensionPoint;
 import org.eclipse.pde.core.plugin.IPluginModelBase;
 import org.eclipse.pde.core.plugin.PluginRegistry;
@@ -146,11 +145,10 @@ public class ExtensionsErrorReporter extends ManifestErrorReporter {
 				}
 			}
 
-			if (fModel != null) {
-			IExtensions extensions = fModel.getExtensions();
-			if (extensions != null && extensions.getExtensions().length == 0 && extensions.getExtensionPoints().length == 0) {
+			// fModel may not reflect the current file content yet
+			if (fModel != null && element.getElementsByTagName("extension").getLength() == 0 //$NON-NLS-1$
+					&& element.getElementsByTagName("extension-point").getLength() == 0) { //$NON-NLS-1$
 				report(PDECoreMessages.Builders_Manifest_useless_file, -1, IMarker.SEVERITY_WARNING, PDEMarkerFactory.P_USELESS_FILE, PDEMarkerFactory.CAT_OTHER);
-			 }
 			}
 		}
 	}
