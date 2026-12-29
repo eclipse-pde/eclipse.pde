@@ -34,7 +34,6 @@ import org.eclipse.core.resources.IMarker;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.IResourceDelta;
-import org.eclipse.core.resources.IResourceStatus;
 import org.eclipse.core.resources.IWorkspaceRoot;
 import org.eclipse.core.resources.IncrementalProjectBuilder;
 import org.eclipse.core.resources.ResourcesPlugin;
@@ -563,21 +562,11 @@ public class ApiAnalysisBuilder extends IncrementalProjectBuilder {
 				// Baseline changed while we are running, see
 				// org.eclipse.osgi.internal.resolver.StateImpl.basicAddBundle(BundleDescription)
 				if (project.isAccessible()) {
-					ApiPlugin.log("Retriggering API check for " + project.getName(), e); //$NON-NLS-1$
 					waitForBuildAndReschedule(monitor, e);
 				}
 			} catch (CoreException e) {
-				IStatus status = e.getStatus();
-				if (monitor.isCanceled()) {
-					return Status.CANCEL_STATUS;
-				} else {
-					if (status.getCode() == IResourceStatus.RESOURCE_NOT_FOUND && project.isAccessible()) {
-						waitForBuildAndReschedule(monitor, e);
-						return Status.OK_STATUS;
-					} else {
-						return status;
-					}
-				}
+				ApiPlugin.log(e);
+				return Status.error("API analysis failed for: " + project.getName(), e); //$NON-NLS-1$
 			}
 			return Status.OK_STATUS;
 		}
