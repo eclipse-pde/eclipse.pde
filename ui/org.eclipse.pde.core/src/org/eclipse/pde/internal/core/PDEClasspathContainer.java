@@ -87,10 +87,15 @@ public class PDEClasspathContainer {
 			addLibraryEntry(IPath.fromOSString(model.getInstallLocation()), srcPath, rules, getClasspathAttributes(model), entries);
 
 			// If the jarred plugin contains any jarred libraries they must be extracted as the compiler can't handle nested jar files
-			File[] extractedLibraries = PDECore.getDefault().getModelManager().getExternalModelManager().getExtractedLibraries(model);
-			for (File libraryFile : extractedLibraries) {
-				IPath path = IPath.fromOSString(libraryFile.getAbsolutePath());
-				addLibraryEntry(path, path, rules, getClasspathAttributes(model), entries);
+			Map<IPluginLibrary, File> extractedLibraries = PDECore.getDefault().getModelManager()
+						.getExternalModelManager().getExtractedLibraries(model);
+            for ( Map.Entry<IPluginLibrary, File> library : extractedLibraries.entrySet() ) {
+				IPath path = IPath.fromOSString(library.getValue().getAbsolutePath());
+				srcPath = ClasspathUtilCore.getSourceAnnotation(model, library.getKey().getName(), isJarShape);
+				if ( srcPath == null ) {
+					srcPath = path;
+				}
+				addLibraryEntry(path, srcPath, rules, getClasspathAttributes(model), entries);
 			}
 		} else {
 			IPluginLibrary[] libraries = model.getPluginBase().getLibraries();

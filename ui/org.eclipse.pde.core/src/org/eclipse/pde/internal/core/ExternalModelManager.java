@@ -16,9 +16,11 @@ package org.eclipse.pde.internal.core;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.jar.JarFile;
 import java.util.zip.ZipEntry;
@@ -53,7 +55,7 @@ public class ExternalModelManager extends AbstractModelManager {
 	 * @param model model to get the libraries for
 	 * @return all extracted libraries or an empty array
 	 */
-	public File[] getExtractedLibraries(IPluginModelBase model) {
+	public Map<IPluginLibrary, File> getExtractedLibraries(IPluginModelBase model) {
 		return fLibCache.getExtractedLibraries(model);
 	}
 
@@ -113,10 +115,10 @@ class ExternalLibraryCache {
 	 * @param model model to get the libraries for
 	 * @return all extracted libraries or an empty array
 	 */
-	public File[] getExtractedLibraries(IPluginModelBase model) {
+	public Map<IPluginLibrary, File> getExtractedLibraries(IPluginModelBase model) {
 		File fJarFile = new File(model.getInstallLocation());
 		if (!fJarFile.isFile()) {
-			return new File[0];
+			return Collections.emptyMap();
 		}
 
 		BundleDescription desc = model.getBundleDescription();
@@ -124,7 +126,7 @@ class ExternalLibraryCache {
 
 		File fCacheDir = new File(getLibraryCacheDir(), getBundleLibsCacheDirName(desc));
 
-		List<File> files = new ArrayList<>();
+		Map<IPluginLibrary, File> files = new HashMap<>();
 
 		for (IPluginLibrary lib : libs) {
 			String libName = lib.getName();
@@ -136,19 +138,19 @@ class ExternalLibraryCache {
 					try {
 						File extractedLib = extractJar(fJarFile, libName, fDestFile);
 						if (extractedLib != null) {
-							files.add(extractedLib);
+							files.put(lib, extractedLib);
 						}
 					} catch (IOException ie) {
 						// do not add file, but log error
 						PDECore.logException(ie, "Could not extract library from jarred bundle " + desc.getSymbolicName()); //$NON-NLS-1$
 					}
 				} else {
-					files.add(fDestFile);
+					files.put(lib, fDestFile);
 				}
 			}
 		}
 
-		return files.toArray(new File[0]);
+		return files;
 	}
 
 	/**
