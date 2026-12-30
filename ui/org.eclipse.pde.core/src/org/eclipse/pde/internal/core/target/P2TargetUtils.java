@@ -52,6 +52,7 @@ import org.eclipse.core.runtime.Platform;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.SubMonitor;
 import org.eclipse.core.runtime.URIUtil;
+import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.core.runtime.preferences.IPreferencesService;
 import org.eclipse.equinox.internal.p2.director.PermissiveSlicer;
 import org.eclipse.equinox.internal.p2.garbagecollector.GarbageCollector;
@@ -838,6 +839,7 @@ public class P2TargetUtils {
 		}
 		progress.setWorkRemaining(75);
 
+		List<Job> preloadJobs = preloadArtifactRepositories(target);
 		try {
 			// Now resolve the profile and refresh the relate IU containers
 			if (getIncludeAllRequired()) {
@@ -858,7 +860,27 @@ public class P2TargetUtils {
 				PDECore.log(e2.getStatus());
 			}
 			throw e;
+		} finally {
+			preloadJobs.forEach(Job::cancel);
 		}
+	}
+
+	/**
+	 * Starts loading the declared artifact repositories in the background, so
+	 * that they are available once the plan is computed.
+	 */
+	private List<Job> preloadArtifactRepositories(ITargetDefinition target) throws CoreException {
+		IArtifactRepositoryManager manager = getArtifactRepositoryManager();
+		List<Job> jobs = iuBundleContainersOf(target).map(IUBundleContainer::getRepositories).flatMap(List::stream)
+				.distinct().map(location -> Job.createSystem("Load " + location, monitor -> { //$NON-NLS-1$
+					try {
+						manager.loadRepository(location, monitor);
+					} catch (ProvisionException e) {
+						// handled when the repository is used for provisioning
+					}
+				})).toList();
+		jobs.forEach(Job::schedule);
+		return jobs;
 	}
 
 	private IProfile createProfile(ITargetDefinition target) throws CoreException {
