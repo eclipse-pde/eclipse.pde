@@ -8,6 +8,7 @@ import org.junit.platform.suite.api.Suite;
 @SelectClasses({ //
 	DependencyManagerTest.class, //
 	DependencyLoopFinderTest.class, //
+	PluginModelManagerTest.class, //
 	StaleDependencyResolutionTest.class, //
 	WorkspaceModelManagerTest.class, //
 	WorkspaceProductModelManagerTest.class, //

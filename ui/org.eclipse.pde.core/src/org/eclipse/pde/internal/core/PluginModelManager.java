@@ -797,6 +797,7 @@ public class PluginModelManager implements IModelProviderListener {
 			delta.addEntry(entry, PluginModelDelta.ADDED);
 		} else {
 			delta.addEntry(entry, PluginModelDelta.CHANGED);
+			removeModelsOfSameProject(entry, model);
 		}
 		entry.addModel(model);
 
@@ -811,6 +812,24 @@ public class PluginModelManager implements IModelProviderListener {
 			BundleDescription desc = model.getBundleDescription();
 			if (desc.getContainingState().equals(fState.fState)) {
 				fState.addBundleDescription(desc);
+			}
+		}
+	}
+
+	/**
+	 * Removes the models the entry already contains for the project of the
+	 * given model. They exist if the table was initialized while the project
+	 * was being added, and would leave a second bundle in the state.
+	 */
+	private void removeModelsOfSameProject(LocalModelEntry entry, IPluginModelBase model) {
+		IResource resource = model.getUnderlyingResource();
+		if (resource == null) {
+			return;
+		}
+		for (IPluginModelBase known : entry.getWorkspaceModels()) {
+			if (resource.getProject().equals(known.getUnderlyingResource().getProject())) {
+				entry.removeModel(known);
+				fState.removeBundleDescription(known.getBundleDescription());
 			}
 		}
 	}
