@@ -28,6 +28,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.xml.parsers.DocumentBuilder;
 
@@ -35,7 +37,9 @@ import org.eclipse.core.filesystem.URIUtil;
 import org.eclipse.core.internal.runtime.XmlProcessorFactory;
 import org.eclipse.core.runtime.FileLocator;
 import org.eclipse.core.runtime.IPath;
+import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
+import org.eclipse.core.runtime.NullProgressMonitor;
 import org.eclipse.equinox.frameworkadmin.BundleInfo;
 import org.eclipse.equinox.p2.metadata.IArtifactKey;
 import org.eclipse.equinox.p2.metadata.IInstallableUnit;
@@ -43,6 +47,7 @@ import org.eclipse.equinox.p2.publisher.eclipse.BundlesAction;
 import org.eclipse.equinox.p2.publisher.eclipse.FeaturesAction;
 import org.eclipse.equinox.p2.query.IQueryResult;
 import org.eclipse.equinox.p2.query.QueryUtil;
+import org.eclipse.equinox.p2.repository.IRepositoryManager;
 import org.eclipse.equinox.p2.repository.artifact.IArtifactDescriptor;
 import org.eclipse.equinox.p2.repository.artifact.IArtifactRepository;
 import org.eclipse.equinox.p2.repository.artifact.spi.ArtifactDescriptor;
@@ -152,6 +157,46 @@ public class IUBundleContainerTests extends AbstractTargetTest {
 		} finally {
 			// Always clean any profiles, even if the test failed to prevent cascading failures
 			P2TargetUtils.cleanOrphanedTargetDefinitionProfiles();
+		}
+	}
+
+	/**
+	 * Tests that the artifact repository is already being loaded while the
+	 * metadata is loaded
+	 */
+	@Test
+	public void testRepositoriesAreLoadedInParallel() throws Exception {
+		URI uri = getURI("/tests/sites/site.a.b");
+		IRepositoryManager<?> metadataManager = P2TargetUtils.getRepoManager();
+		IRepositoryManager<?> artifactManager = P2TargetUtils.getArtifactRepositoryManager();
+		metadataManager.removeRepository(uri);
+		artifactManager.removeRepository(uri);
+
+		AtomicReference<Boolean> loadedInParallel = new AtomicReference<>();
+		IProgressMonitor monitor = new NullProgressMonitor() {
+			@Override
+			public boolean isCanceled() {
+				if (loadedInParallel.get() == null && metadataManager.contains(uri)) {
+					// hold back the resolution until the artifact repository shows up
+					long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+					while (!artifactManager.contains(uri) && System.nanoTime() < end) {
+						Thread.onSpinWait();
+					}
+					loadedInParallel.set(artifactManager.contains(uri));
+				}
+				return super.isCanceled();
+			}
+		};
+		ITargetDefinition target = getTargetService().newTarget();
+		target.setTargetLocations(new ITargetLocation[] {
+				getTargetService().newIULocation(new String[] { "feature.a.feature.group" }, new String[] { "1.0.0" },
+						new URI[] { uri }, IUBundleContainer.INCLUDE_REQUIRED) });
+		try {
+			IStatus status = target.resolve(monitor);
+			assertTrue(status.toString(), status.isOK());
+			assertEquals("Artifact repository loaded in parallel", Boolean.TRUE, loadedInParallel.get());
+		} finally {
+			P2TargetUtils.deleteProfile(target.getHandle());
 		}
 	}
 
