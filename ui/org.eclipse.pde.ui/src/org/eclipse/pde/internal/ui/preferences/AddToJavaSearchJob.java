@@ -17,8 +17,10 @@ package org.eclipse.pde.internal.ui.preferences;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.eclipse.core.resources.IWorkspace;
 import org.eclipse.core.resources.WorkspaceJob;
 import org.eclipse.core.runtime.CoreException;
+import org.eclipse.core.runtime.ICoreRunnable;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.Status;
@@ -116,12 +118,8 @@ public class AddToJavaSearchJob extends WorkspaceJob {
 
 		SearchablePluginsManager manager = PDECore.getDefault().getSearchablePluginsManager();
 
-		// If synching with a target, clear the project and check that the
-		// target is resolved
+		// If synching with a target, check that the target is resolved
 		if (fTargetDefinition != null) {
-
-			manager.removeAllFromJavaSearch();
-
 			if (!fTargetDefinition.isResolved()) {
 				IStatus status = fTargetDefinition.resolve(subMon.split(50));
 				if (!status.isOK()) {
@@ -154,15 +152,26 @@ public class AddToJavaSearchJob extends WorkspaceJob {
 		}
 
 		if (fAdd) {
-			manager.addToJavaSearch(fBundles);
+			// avoid a notification in between, on which JDT discards the indexes of libraries that
+			// are removed and added again
+			PDECore.getWorkspace().run((ICoreRunnable) m -> {
+				if (fTargetDefinition != null) {
+					manager.removeAllFromJavaSearch();
+					if (m.isCanceled()) {
+						// cancelled while the removal waited for a build, usually by a newer update
+						return;
+					}
+				}
+				manager.addToJavaSearch(fBundles);
+			}, null, IWorkspace.AVOID_UPDATE, subMon.split(25));
 		} else {
 			if (fBundles != null) {
 				manager.removeFromJavaSearch(fBundles);
 			} else {
 				manager.removeAllFromJavaSearch();
 			}
+			subMon.worked(25);
 		}
-		subMon.worked(25);
 
 		return Status.OK_STATUS;
 	}
