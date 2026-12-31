@@ -71,7 +71,7 @@ public class PublicModifierMarkerResolutionGenerator implements IMarkerResolutio
 	 * @return the edit, or <code>null</code> if no constructor was found at the
 	 *         offset or it is already public
 	 */
-	static TextEdit addPublicModifier(String source, int offset, Map<String, String> options) {
+	public static TextEdit addPublicModifier(String source, int offset, Map<String, String> options) {
 		ASTParser parser = ASTParser.newParser(AST.getJLSLatest());
 		parser.setSource(source.toCharArray());
 		parser.setKind(ASTParser.K_COMPILATION_UNIT);
