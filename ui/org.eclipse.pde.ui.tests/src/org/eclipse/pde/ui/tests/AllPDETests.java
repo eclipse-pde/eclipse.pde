@@ -42,6 +42,7 @@ import org.eclipse.pde.ui.tests.project.PluginRegistryTests;
 import org.eclipse.pde.ui.tests.project.ProjectCreationTests;
 import org.eclipse.pde.ui.tests.refactoring.PluginManifestChangeTest;
 import org.eclipse.pde.ui.tests.runtime.AllPDERuntimeTests;
+import org.eclipse.pde.ui.tests.search.JavaSearchTargetLoadTest;
 import org.eclipse.pde.ui.tests.search.SearchablePluginsManagerTest;
 import org.eclipse.pde.ui.tests.search.dependencies.GatherUnusedDependenciesOperationExtensionsTest;
 import org.eclipse.pde.ui.tests.search.dependencies.GatherUnusedDependenciesOperationTest;
@@ -91,6 +92,7 @@ import org.junit.platform.suite.api.Suite;
 	PDELabelProviderTest.class, //
 	ProductInfoSectionTest.class, //
 	PreferencesSectionTest.class, //
+	JavaSearchTargetLoadTest.class, //
 	SearchablePluginsManagerTest.class, //
 })
 public class AllPDETests {

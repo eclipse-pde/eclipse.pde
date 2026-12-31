@@ -87,6 +87,15 @@ import org.osgi.service.prefs.BackingStoreException;
 public class TargetPlatformService implements ITargetPlatformService {
 
 	/**
+	 * Sent asynchronously after a target definition was loaded as the target
+	 * platform, also when it already was the workspace target. Unlike on
+	 * {@link TargetEvents#TOPIC_WORKSPACE_TARGET_CHANGED}, the plug-in models of the
+	 * target are available by then. The {@link IEventBroker#DATA data} is the loaded
+	 * {@link ITargetDefinition}.
+	 */
+	public static final String TOPIC_WORKSPACE_TARGET_LOADED = "org/eclipse/pde/internal/core/target/workspaceTargetLoaded"; //$NON-NLS-1$
+
+	/**
 	 * Service instance
 	 */
 	private static ITargetPlatformService fgDefault;

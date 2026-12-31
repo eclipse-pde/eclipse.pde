@@ -144,6 +144,7 @@ public class LoadTargetDefinitionJob extends WorkspaceJob {
 
 			PDECore.getDefault().getPreferencesManager().savePluginPreferences();
 			resetPlatform(subMon.split(14));
+			TargetPlatformService.scheduleEvent(TargetPlatformService.TOPIC_WORKSPACE_TARGET_LOADED, fTarget);
 
 		} catch (OperationCanceledException e) {
 			return Status.CANCEL_STATUS;
