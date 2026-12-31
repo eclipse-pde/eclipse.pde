@@ -20,6 +20,7 @@ import org.junit.platform.suite.api.Suite;
 	FullComponentTest.class,
 	ExtendedReferenceMethodComponentTest.class,
 	ExtendedLifeCycleMethodComponentTest.class,
+	PublicModifierQuickFixTest.class,
 })
 public class AllDSAnnotationsTests {
 	// Suite class - no setup needed here
