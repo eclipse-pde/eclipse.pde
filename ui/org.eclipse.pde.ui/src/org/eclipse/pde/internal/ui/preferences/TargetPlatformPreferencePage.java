@@ -972,7 +972,7 @@ public class TargetPlatformPreferencePage extends PreferencePage implements IWor
 		// set workspace target if required
 		if (load) {
 
-			// Warn about forward compatibility, synchronize java search
+			// Warn about forward compatibility
 			IJobChangeListener listener = new JobChangeAdapter() {
 				@Override
 				public void done(IJobChangeEvent event) {
@@ -989,10 +989,6 @@ public class TargetPlatformPreferencePage extends PreferencePage implements IWor
 
 					if (event.getResult().isOK()) {
 						if (fActiveTarget != null) {
-							PDEPreferencesManager pref = new PDEPreferencesManager(PDEPlugin.getPluginId());
-							if (pref.getBoolean(IPreferenceConstants.ADD_TO_JAVA_SEARCH)) {
-								AddToJavaSearchJob.synchWithTarget(fActiveTarget);
-							}
 							// Ignore the qualifier when comparing (otherwise N builds always newer than I builds)
 							Version platformOsgiVersion = Platform.getBundle(ORG_ECLIPSE_OSGI).getVersion();
 							platformOsgiVersion = new Version(platformOsgiVersion.getMajor(), platformOsgiVersion.getMinor(), platformOsgiVersion.getMicro());
