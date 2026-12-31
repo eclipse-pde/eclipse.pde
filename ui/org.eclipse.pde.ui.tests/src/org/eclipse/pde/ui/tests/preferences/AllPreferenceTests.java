@@ -18,7 +18,8 @@ import org.junit.platform.suite.api.Suite;
 
 @Suite
 @SelectClasses({
-	PDEPreferencesTestCase.class
+	PDEPreferencesTestCase.class, //
+	AddToJavaSearchJobTest.class
 })
 public class AllPreferenceTests {
 }
