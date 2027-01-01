@@ -204,26 +204,6 @@ public class FeatureWriter extends XMLWriter implements IPDEBuildConstants {
 		}
 	}
 
-	//	/**
-	//	 * Method getStringForMatchingRule.
-	//	 * @param ruleNumber
-	//	 */
-	//	private String getStringForMatchingRule(int ruleNumber) {
-	//		switch (ruleNumber) {
-	//			case 1 :
-	//				return "perfect"; //$NON-NLS-1$
-	//			case 2 :
-	//				return "equivalent"; //$NON-NLS-1$
-	//			case 3 :
-	//				return "compatible"; //$NON-NLS-1$
-	//			case 4 :
-	//				return "greaterOrEqual"; //$NON-NLS-1$
-	//			case 0 :
-	//			default :
-	//				return ""; //$NON-NLS-1$
-	//		}
-	//	}
-
 	public void printPlugins() throws CoreException {
 		FeatureEntry[] entries = feature.getEntries();
 		for (FeatureEntry entry : entries) {
@@ -261,14 +241,6 @@ public class FeatureWriter extends XMLWriter implements IPDEBuildConstants {
 	}
 
 	private void printData() {
-		//		INonPluginEntry[] entries = feature.getNonPluginEntries();
-		//		for (int i = 0; i < entries.length; i++) {
-		//			parameters.put(ID, entries[i].getIdentifier());
-		//			parameters.put("os", entries[i].getOS()); //$NON-NLS-1$
-		//			parameters.put("arch", entries[i].getOSArch()); //$NON-NLS-1$
-		//			parameters.put("ws", entries[i].getWS()); //$NON-NLS-1$
-		//			parameters.put("nl", entries[i].getNL()); //$NON-NLS-1$
-		//			printTag("data", parameters, true, true, true); //$NON-NLS-1$
-		//		}
+		//empty
 	}
 }

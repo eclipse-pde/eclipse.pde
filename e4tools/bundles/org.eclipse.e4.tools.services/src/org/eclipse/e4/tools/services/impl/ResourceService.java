@@ -245,12 +245,6 @@ public class ResourceService implements IResourceService {
 	}
 
 	private final Map<Display, DisplayPool> displayPool = new HashMap<>();
-	// private Map<String, IResourceProviderService> imagekey2providers = new
-	// HashMap<String, IResourceProviderService>();
-	// private Map<String, IResourceProviderService> fontkey2providers = new
-	// HashMap<String, IResourceProviderService>();
-	// private Map<String, IResourceProviderService> colorkey2providers = new
-	// HashMap<String, IResourceProviderService>();
 	private final BundleContext context;
 
 	public ResourceService() {
@@ -348,32 +342,6 @@ public class ResourceService implements IResourceService {
 		}
 		return null;
 	}
-
-	// public void addProvider(IResourceProviderService provider,
-	// Map<String, String> map) {
-	// for (Entry<String, String> e : map.entrySet()) {
-	// if( e.getKey().startsWith("IMAGE") ) {
-	// imagekey2providers.put(e.getKey(), provider);
-	// } else if( e.getKey().startsWith("FONT") ) {
-	// fontkey2providers.put(e.getKey(), provider);
-	// } else if( e.getKey().startsWith("COLOR") ) {
-	// colorkey2providers.put(e.getKey(), provider);
-	// }
-	// }
-	// }
-	//
-	// public void removeProvider(IResourceProviderService provider,
-	// Map<String, String> map) {
-	// for (Entry<String, String> e : map.entrySet()) {
-	// if( e.getKey().startsWith("IMAGE") ) {
-	// imagekey2providers.remove(e.getKey());
-	// } else if( e.getKey().startsWith("FONT") ) {
-	// fontkey2providers.remove(e.getKey());
-	// } else if( e.getKey().startsWith("COLOR") ) {
-	// colorkey2providers.remove(e.getKey());
-	// }
-	// }
-	// }
 
 	@Override
 	public PooledResource<Image> getImage(Display display, String key) {
