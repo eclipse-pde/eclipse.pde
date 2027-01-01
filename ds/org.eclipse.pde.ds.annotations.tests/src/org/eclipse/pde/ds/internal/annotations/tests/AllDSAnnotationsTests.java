@@ -15,6 +15,7 @@ import org.junit.platform.suite.api.Suite;
 	ManagedProjectTest.class,
 	UnmanagedProjectTest.class,
 	ErrorProjectTest.class,
+	UpgradeDSAnnotationsResolutionTest.class,
 	DefaultComponentTest.class,
 	FullComponentTestV1_2.class,
 	FullComponentTest.class,
