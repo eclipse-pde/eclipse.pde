@@ -1,6 +1,6 @@
 # Review Guidelines
 
-Guidance for AI agents and humans reviewing changes in this repository.
+Guidance for humans and AI agents reviewing changes in this repository.
 Build, test, code style and commit conventions are described in `AGENTS.md` and `CONTRIBUTING.md` and are not repeated here.
 
 ## Mindset
@@ -13,7 +13,7 @@ Do not claim something works unless you verified it; say what you could not veri
 
 ## Does it solve the real problem?
 
-Look for changes that work around a problem instead of fixing its cause:
+Look for changes that work around a problem instead of fixing its cause, for example:
 
 * A null check, `try/catch` or default value that hides a bad state instead of finding out why it occurs.
 * Reflection, internal-class access or copied code to bypass a missing dependency or visibility problem.
